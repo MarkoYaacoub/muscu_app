@@ -84,7 +84,7 @@ export function Programme() {
             return (
               <div key={n} class={`case ${n === semaine ? 'actuelle' : ''} ${info.decharge ? 'decharge' : ''} ${n < semaine ? 'passee' : ''}`}>
                 <span>S{n}</span>
-                <span class="points" aria-label={`${nb} séances faites`}>
+                <span class="points" role="img" aria-label={`${nb} séance${nb > 1 ? "s" : ""} faite${nb > 1 ? "s" : ""}`}>
                   {Array.from({ length: p.seancesParSemaine }, (_, k) => <i key={k} class={k < nb ? 'on' : ''} />)}
                 </span>
               </div>

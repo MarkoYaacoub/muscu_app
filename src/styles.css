@@ -256,3 +256,6 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .actions { gap: 6px; }
 .action { padding: 0 11px; font-size: 11px; letter-spacing: .04em; }
 .carte.repos .entete .kicker { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Accessibilité : contrastes ≥ 4,5:1 sur fond clair */
+.champ-tete .light, .carte:not(.sombre) .kicker.light { color: var(--muted); }
+.segment button { color: #4f4b43; }

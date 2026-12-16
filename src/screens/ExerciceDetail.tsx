@@ -7,7 +7,7 @@ import { programmeActif, seriesExercice } from '../repo';
 import { auPoidsDuCorps, formatKg, parSeance, parSemaine, records, type PointSeance, type PointSemaine, type Records } from '../stats';
 import type { Exercice } from '../types';
 
-const dateCourte = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const dateCourte = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 
 /** Progression d'un exercice (US24, US25) : courbes par semaine, records, historique. */
 export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
