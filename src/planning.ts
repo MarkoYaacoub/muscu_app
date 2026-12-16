@@ -1,0 +1,78 @@
+// Planning des 12 semaines (3 blocs de 4 semaines, décharge en S4, S8 et S12). Fonctions pures.
+import type { BlocCible, LigneModele } from './types';
+
+export const NB_SEMAINES = 12;
+
+export interface InfoSemaine {
+  semaine: number;
+  bloc: 0 | 1 | 2;
+  nomBloc: string;
+  decharge: boolean;
+  rirComposes: string;
+  rirIso: string;
+  objectif: string;
+}
+
+const NOMS_BLOCS = ['Fondations', 'Volume', 'Intensification'] as const;
+
+// [RIR composés, RIR isolations, objectif]
+const SEMAINES: [string, string, string][] = [
+  ['3', '2', 'Caler les charges (RIR 3) et la technique'],
+  ['2', '1-2', '+2,5 kg ou +1-2 reps par rapport à S1'],
+  ['1-2', '0-1 (dernière série)', 'Semaine la plus dure du bloc : vise le haut des fourchettes'],
+  ['4', '4', 'Charges -10 %, garde la technique, épaule au calme'],
+  ['3', '2', 'Nouvelles séries sur dos, latérales, squat, leg extension, mollets, soulevé roumain'],
+  ['2', '1-2', 'Monte les charges dès que le haut de fourchette est atteint'],
+  ['1-2', '0-1 (dernière série)', 'Pic de volume du programme'],
+  ['4', '4', 'Charges -10 %, récupère avant l’intensification'],
+  ['3', '2', 'Composés en reps plus basses, charges plus lourdes'],
+  ['2', '1-2', 'Ajoute les partielles étirées sur les isolations'],
+  ['1-2', '0-1 + techniques', 'Myo-reps (leg extension) et drop sets (latérales, curls)'],
+  ['4', '4', 'Bilan : photos, tour de taille, poids moyen'],
+];
+
+export function infoSemaine(semaine: number): InfoSemaine {
+  const s = Math.min(NB_SEMAINES, Math.max(1, Math.round(semaine)));
+  const bloc = Math.floor((s - 1) / 4) as 0 | 1 | 2;
+  const [rirComposes, rirIso, objectif] = SEMAINES[s - 1]!;
+  return { semaine: s, bloc, nomBloc: NOMS_BLOCS[bloc], decharge: s % 4 === 0, rirComposes, rirIso, objectif };
+}
+
+/** Séries et reps à viser : la décharge garde environ la moitié des séries. */
+export function cible(ligne: LigneModele, info: InfoSemaine): BlocCible {
+  const base = ligne.blocs[info.bloc];
+  return info.decharge ? { ...base, series: Math.max(1, Math.round(base.series / 2)) } : base;
+}
+
+export function libelleCible(ligne: LigneModele, info: InfoSemaine): string {
+  const c = cible(ligne, info);
+  const unite = ligne.unite === 'secondes' ? ' s' : '';
+  const cote = ligne.cote ? ` ${ligne.cote}` : '';
+  return `${c.series}×${c.repsMin}-${c.repsMax}${unite}${cote}`;
+}
+
+/** RPE conseillé par défaut : 10 moins le RIR de la semaine (premier chiffre). */
+export function rpeParDefaut(info: InfoSemaine): number {
+  const rir = Number.parseInt(info.rirComposes, 10);
+  return Number.isFinite(rir) ? 10 - rir : 8;
+}
+
+export function dateIso(d: Date): string {
+  const mois = String(d.getMonth() + 1).padStart(2, '0');
+  const jour = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mois}-${jour}`;
+}
+
+export function lundiDe(d: Date): string {
+  const lundi = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return dateIso(lundi);
+}
+
+/** Numéro de semaine du programme (1 à 12) pour une date donnée. */
+export function semaineCourante(dateDebut: string, aujourdhui: Date): number {
+  const [a, m, j] = dateDebut.split('-').map(Number) as [number, number, number];
+  const debut = Date.UTC(a, m - 1, j);
+  const jour = Date.UTC(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate());
+  const semaine = Math.floor((jour - debut) / (7 * 86_400_000)) + 1;
+  return Math.min(NB_SEMAINES, Math.max(1, semaine));
+}

@@ -28,13 +28,25 @@ export interface SeanceModele {
   nom: string;
 }
 
+export interface BlocCible {
+  series: number;
+  repsMin: number;
+  repsMax: number;
+}
+
 export interface LigneModele {
   id: string;
   seanceModeleId: string;
   exerciceId: string;
   ordre: number;
-  seriesCibles: number;
-  repsCibles: number;
+  /** Cibles des 3 blocs du programme : Fondations, Volume, Intensification. */
+  blocs: [BlocCible, BlocCible, BlocCible];
+  unite: 'reps' | 'secondes';
+  cote?: string; // « par jambe »
+  reposSec: number;
+  reposLabel: string;
+  consigne: string;
+  superset?: string; // lettre du groupe, les lignes d'un groupe s'enchaînent
 }
 
 export interface SeanceRealisee {
@@ -43,6 +55,7 @@ export interface SeanceRealisee {
   seanceModeleId: string;
   semaine: number;
   date: string; // AAAA-MM-JJ
+  debutMs: number;
   dureeSec?: number;
   ordreSuivi: string[]; // ids des exercices, dans l'ordre réellement suivi
   statut: 'en_cours' | 'terminee';
