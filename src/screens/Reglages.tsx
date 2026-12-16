@@ -83,11 +83,11 @@ export function Reglages() {
         <h1 class="titre">Réglages</h1>
       </div>
 
-      {pwa.miseAJourPrete && (
+      {(pwa.miseAJourPrete || pwa.nouvelleVersion) && (
         <div class="carte avertissement">
-          <div class="kicker">Mise à jour disponible</div>
-          <p>Elle s’installe toute seule au prochain lancement. Tu peux aussi l’installer maintenant (pas pendant une séance).</p>
-          <button type="button" class="btn" onClick={installerMiseAJour}>Installer maintenant</button>
+          <div class="kicker">Nouvelle version téléchargée</div>
+          <p>Elle s’affichera au prochain lancement de l’app. Tu peux aussi relancer maintenant (pas pendant une séance).</p>
+          <button type="button" class="btn" onClick={installerMiseAJour}>Relancer sur la nouvelle version</button>
         </div>
       )}
 

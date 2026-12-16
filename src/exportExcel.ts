@@ -156,7 +156,12 @@ export async function donneesExport(programmeId?: string, base: MuscuDB = db): P
 export async function genererExcel(programmeId?: string): Promise<{ blob: Blob; nom: string } | undefined> {
   const d = await donneesExport(programmeId);
   if (!d) return undefined;
-  const { default: ecrire } = await import('write-excel-file/browser');
+  let ecrire: typeof import('write-excel-file/browser').default;
+  try {
+    ecrire = (await import('write-excel-file/browser')).default;
+  } catch {
+    throw new Error('une nouvelle version de l’app vient de s’installer : ferme l’app, rouvre-la et relance l’export');
+  }
   const blob = await ecrire(construireClasseur(d), { fontFamily: 'Arial', fontSize: 11 }).toBlob();
   const nom = `Muscu ${d.charge.programme.nom.replace(/[^\p{L}\p{N} ._-]/gu, '-')} ${new Date().toISOString().slice(0, 10)}.xlsx`;
   return { blob, nom };

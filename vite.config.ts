@@ -14,8 +14,9 @@ export default defineConfig({
   plugins: [
     preact(),
     VitePWA({
-      // La nouvelle version est téléchargée en arrière-plan et appliquée au lancement suivant,
-      // jamais pendant une séance.
+      // La nouvelle version s'installe dès qu'elle est téléchargée (skipWaiting) mais la page ouverte
+      // n'est jamais rechargée de force : elle sert au lancement suivant, jamais au milieu d'une séance.
+      // (Avec une attente classique, iOS ne fermant presque jamais l'app, la mise à jour restait bloquée.)
       registerType: 'prompt',
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
@@ -37,6 +38,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,json,webp}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],
