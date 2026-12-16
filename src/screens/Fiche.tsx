@@ -28,6 +28,9 @@ import { formatKg, parSeance, plateau } from '../stats';
 import type { Exercice, Programme, Reglages, SeanceRealisee, SerieRealisee } from '../types';
 import { useEcranAllume } from './Seance';
 
+// Superset : l'écran passe d'un exercice à l'autre ; ce qu'il faut afficher à l'arrivée.
+let aLArrivee: { flash?: string; editionId?: string } = {};
+
 export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string }) {
   const nav = useNav();
   const [seance, setSeance] = useState<SeanceRealisee>();
@@ -45,7 +48,6 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const [edition, setEdition] = useState<SerieRealisee | null>(null);
   const [enPlus, setEnPlus] = useState(false);
   const [flash, setFlash] = useState('');
-  const [enchainer, setEnchainer] = useState<LigneAvecExercice | null>(null);
   const [feuille, setFeuille] = useState<'' | 'remplacer' | 'demo'>('');
   const [portee, setPortee] = useState<'seance' | 'programme'>('seance');
   useEcranAllume(seance?.statut === 'en_cours');
@@ -95,6 +97,19 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     const depart = Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeDeRir(rirVise(info, type))));
     setRpe(cardio ? depart : Math.min(10, Math.max(4, depart))); // RIR 0 à 6
     setAppareil(derniere?.appareil ?? ref[0]?.appareil ?? ligne.options?.[0] ?? '');
+    const arrivee = aLArrivee;
+    aLArrivee = {};
+    if (arrivee.flash) {
+      setFlash(arrivee.flash);
+      setTimeout(() => setFlash(''), 1200);
+    }
+    const aCorriger = arrivee.editionId ? miennes.find((x) => x.id === arrivee.editionId) : undefined;
+    if (aCorriger) {
+      setEdition(aCorriger);
+      setCharge(aCorriger.charge);
+      setReps(aCorriger.reps);
+      setRpe(Math.round(aCorriger.rpe));
+    }
   }
 
   useEffect(() => {
@@ -123,6 +138,22 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const i = lignes.findIndex((l) => l.id === ligne.id);
   const restants = [...lignes.slice(i + 1), ...lignes.slice(0, i)].filter((l) => faitesDe(l) < cible(l, info).series);
   const partenaire = ligne.superset ? restants.find((l) => l.superset === ligne.superset) : undefined;
+
+  // Superset : les exercices de la même lettre, dans l'ordre de la séance, sur un seul écran.
+  const groupe = ligne.superset && !cardio ? lignes.filter((l) => l.superset === ligne.superset) : [];
+  const enSuperset = groupe.length >= 2;
+  const toursMax = Math.max(0, ...groupe.map((l) => cible(l, info).series));
+  /** Après la série n de cet exercice : l'exercice suivant du tour (sans repos), sinon repos puis le premier à reprendre. */
+  function apresSerie(n: number): { suivant?: LigneAvecExercice; repos: boolean } {
+    const faites = (l: LigneAvecExercice) => (l.id === ligne!.id ? n : faitesDe(l));
+    const reste = (l: LigneAvecExercice) => faites(l) < cible(l, info).series;
+    const j = groupe.findIndex((l) => l.id === ligne!.id);
+    const duTour = [...groupe.slice(j + 1), ...groupe.slice(0, j)].find((l) => reste(l) && faites(l) < n);
+    if (duTour) return { suivant: duTour, repos: false };
+    const aReprendre = groupe.filter(reste).sort((a, b) => faites(a) - faites(b))[0];
+    return { suivant: aReprendre, repos: true };
+  }
+  const apresCelleCi = enSuperset && !edition ? apresSerie(numero) : undefined;
   const suivante = partenaire ?? restants[0];
   const allerA = (l?: LigneAvecExercice) => (l ? nav.remplacer({ type: 'fiche', seanceId, ligneId: l.id }) : nav.remplacer({ type: 'seance', id: seanceId, fin: true }));
 
@@ -150,20 +181,21 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     setEnPlus(false);
     setFlash(cardio ? 'Cardio enregistré ✓' : `Série ${numero} enregistrée ✓`);
     setTimeout(() => setFlash(''), 1200);
-    const apres = numero;
-    // Superset : on enchaîne sur le partenaire sans repos tant qu'il a une série de retard.
-    const lePartenaire = ligne!.superset
-      ? lignes.find((l) => l.id !== ligne!.id && l.superset === ligne!.superset && faitesDe(l) < Math.min(apres, cible(l, info).series))
-      : undefined;
     if (cardio) {
       arreterRepos(); // le cardio est fait : on coupe son chrono, pas de repos après
-      setEnchainer(null);
-    } else if (lePartenaire) {
-      arreterRepos();
-      setEnchainer(lePartenaire);
-    } else {
-      setEnchainer(null);
-      if (reglages.chronoAuto) lancerRepos(ligne!.reposSec || reglages.reposSec, ex.nom);
+    } else if (enSuperset) {
+      // Superset : on passe tout seul à l'exercice suivant du tour ; repos seulement à la fin du tour.
+      const { suivant: prochain, repos } = apresSerie(numero);
+      if (repos) {
+        if (reglages.chronoAuto) lancerRepos(ligne!.reposSec || reglages.reposSec, `Superset ${ligne!.superset}`);
+      } else arreterRepos();
+      if (prochain && prochain.id !== ligne!.id) {
+        aLArrivee = { flash: `${ex.nom} : série ${numero} ✓` };
+        nav.remplacer({ type: 'fiche', seanceId, ligneId: prochain.id });
+        return;
+      }
+    } else if (reglages.chronoAuto) {
+      lancerRepos(ligne!.reposSec || reglages.reposSec, ex.nom);
     }
     await charger(true);
   }
@@ -181,12 +213,48 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         <button type="button" class="retour" onClick={() => allerA(suivante)}>{suivante ? 'Suivant →' : 'Terminer →'}</button>
       </div>
       <div class="pad">
-        <div class="kicker">
-          {cardio ? 'Cardio · endurance' : ex.muscleCible}
-          {ligne.superset ? ` · superset ${ligne.superset}` : ''}
-          {ex.materiel && !cardio ? ` · ${ex.materiel}` : ''}
-        </div>
-        <h1 class="titre petit">{ex.nom}</h1>
+        {enSuperset ? (
+          <>
+            <div class="kicker">
+              {groupe.every((l) => faitesDe(l) >= cible(l, info).series)
+                ? `Superset ${ligne.superset} terminé ✓`
+                : series.length >= c.series
+                  ? `Superset ${ligne.superset} · cet exercice est fini`
+                  : `Superset ${ligne.superset} · tour ${numero} sur ${toursMax}`}
+            </div>
+            <div class="superset" role="tablist">
+              {groupe.map((l, k) => {
+                const faites = faitesDe(l);
+                const total = cible(l, info).series;
+                const actif = l.id === ligne.id;
+                const etat = actif ? 'en cours' : faites >= total ? 'terminé' : apresCelleCi?.suivant?.id === l.id ? 'ensuite' : 'à faire';
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={actif}
+                    class={`membre${actif ? ' on' : ''}${faites >= total ? ' fini' : ''}`}
+                    onClick={() => !actif && nav.remplacer({ type: 'fiche', seanceId, ligneId: l.id })}
+                  >
+                    <span class="petit">{ligne.superset}{k + 1} · {etat}</span>
+                    <strong>{l.exercice.nom}</strong>
+                    <span class="petit">{faites}/{total} faites</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div class="kicker">
+              {cardio ? 'Cardio · endurance' : ex.muscleCible}
+              {ligne.superset ? ` · superset ${ligne.superset}` : ''}
+              {ex.materiel && !cardio ? ` · ${ex.materiel}` : ''}
+            </div>
+            <h1 class="titre petit">{ex.nom}</h1>
+          </>
+        )}
         {ligne.remplacement && (
           <div class="kicker" style="margin-top:8px">
             Au lieu de {ligne.exerciceBase.nom} · {ligne.remplacement.portee === 'programme' ? 'tout le programme' : 'cette séance'}
@@ -196,12 +264,6 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
 
       <CarteRepos />
 
-      {enchainer && (
-        <button type="button" class="carte enchainer" onClick={() => allerA(enchainer)}>
-          <div class="kicker">Superset · pas de repos</div>
-          <h2>Enchaîne : {enchainer.exercice.nom} →</h2>
-        </button>
-      )}
 
       <div class="carte sombre compacte">
         {cardio ? (
@@ -266,7 +328,22 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
             <Stepper label="RIR" unite="reps en réserve · 0 = échec" valeur={rirDeRpe(rpe)} pas={1} min={0} max={6} onChange={(v) => setRpe(rpeDeRir(v))} clavier={false} />
           </>
         )}
-        {edition && <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler la correction</button>}
+        {edition && (
+          <div class="deux-boutons">
+            <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler</button>
+            <button
+              type="button"
+              class="btn fantome"
+              onClick={async () => {
+                await supprimerSerie(edition.id);
+                setEdition(null);
+                await charger(true);
+              }}
+            >
+              Supprimer la série
+            </button>
+          </div>
+        )}
         {!saisieOuverte && <button type="button" class="btn fantome" onClick={() => setEnPlus(true)}>{cardio ? 'Ajouter du cardio en plus' : 'Ajouter une série en plus'}</button>}
       </div>
 
@@ -277,7 +354,44 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         <button type="button" class="action" onClick={() => nav.ouvrir({ type: 'exercice', exerciceId: ex.id })}><Icone nom="progression" taille={16} epaisseur={2.2} />Progression</button>
       </div>
 
-      {series.length > 0 && (
+      {enSuperset && groupe.some((l) => faitesDe(l) > 0) && (
+        <div class="carte">
+          <div class="kicker">Tours faits · touche pour corriger</div>
+          <ul class="tours">
+            {Array.from({ length: Math.max(...groupe.map(faitesDe)) }, (_, r) => (
+              <li key={r}>
+                <strong>Tour {r + 1}</strong>
+                {groupe.map((l, k) => {
+                  const s = seriesDeLigne(toutes, l)[r];
+                  if (!s) return <span key={l.id} class="vide">{ligne.superset}{k + 1} —</span>;
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      class={edition?.id === s.id ? 'on' : ''}
+                      onClick={() => {
+                        if (l.id === ligne.id) {
+                          setEdition(s);
+                          setCharge(s.charge);
+                          setReps(s.reps);
+                          setRpe(Math.round(s.rpe));
+                        } else {
+                          aLArrivee = { editionId: s.id };
+                          nav.remplacer({ type: 'fiche', seanceId, ligneId: l.id });
+                        }
+                      }}
+                    >
+                      {ligne.superset}{k + 1} {formatKg(s.charge)}×{s.reps}
+                    </button>
+                  );
+                })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {series.length > 0 && !enSuperset && (
         <div class="carte">
           <div class="kicker">Séries faites · touche pour corriger</div>
           <ul class="series">
@@ -320,7 +434,16 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       <div class="barre-bas">
         {saisieOuverte ? (
           <button type="button" class={`btn ${flash ? 'orange' : 'lime'}`} onClick={valider}>
-            {flash || (cardio ? (edition ? 'Corriger le cardio' : `Valider ${reps} min de cardio`) : edition ? `Corriger la série ${edition.numero}` : `Valider la série ${numero}`)}
+            {flash ||
+              (cardio
+                ? edition ? 'Corriger le cardio' : `Valider ${reps} min de cardio`
+                : edition
+                  ? `Corriger la série ${edition.numero}`
+                  : apresCelleCi?.suivant && !apresCelleCi.repos
+                    ? `Valider, puis ${apresCelleCi.suivant.exercice.nom} →`
+                    : apresCelleCi?.repos && (reglages.chronoAuto)
+                      ? `Valider · repos ${ligne.reposLabel}`
+                      : `Valider la série ${numero}`)}
           </button>
         ) : (
           <button type="button" class={`btn ${flash ? 'orange' : 'lime'}`} onClick={() => allerA(suivante)}>
