@@ -47,6 +47,8 @@ const UPPER_A: Def[] = [
   { nom: 'Oiseau inversé', muscle: 'Épaules', blocs: ['3×12-15', '3×12-15', '4×12-20'], repos: '1-1,5 min', superset: 'A', consigne: 'Reverse pec deck ou poulies. Superset avec les latérales. Coudes légèrement fléchis, omoplates relâchées, mouvement lent.' },
   { nom: 'Curl incliné haltères', muscle: 'Biceps', blocs: ['3×8-12', '3×8-12', '3×8-12'], repos: '1,5 min', superset: 'B', consigne: 'Banc à 45-60°. Position étirée, descente 3 s. Superset avec l’extension triceps.' },
   { nom: 'Extension triceps poulie haute', muscle: 'Triceps', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', superset: 'B', consigne: 'Au-dessus de la tête, à la corde. Coudes pointant vers le haut, étirement complet derrière la tête. Alternative : barre au front à la poulie.' },
+  { nom: 'Curl marteau corde ou haltères', muscle: 'Biceps', blocs: ['3×8-12', '3×8-12', '3×8-12'], repos: '1,5 min', superset: 'C', consigne: 'Corde à la poulie basse, ou haltères. Cible le brachial et le long supinateur (épaisseur du bras). Superset avec le pushdown.' },
+  { nom: 'Pushdown triceps corde ou barre V', muscle: 'Triceps', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', superset: 'C', consigne: 'Poulie haute. Coudes collés, écarte la corde en bas. Cible les chefs latéral et médial. Superset avec le curl marteau.' },
 ];
 
 const LOWER_A: Def[] = [
@@ -55,7 +57,9 @@ const LOWER_A: Def[] = [
   { nom: 'Leg extension', muscle: 'Quadriceps', blocs: ['3×10-15', '4×10-15', '3×10-15'], repos: '1,5 min', consigne: 'Pause 1 s en haut. Bloc 3 : ajoute 1 série en myo-reps (12-15 reps, puis 3-4 mini-séries de 3-5 reps avec 10-15 s de repos).' },
   { nom: 'Leg curl assis', muscle: 'Ischios', blocs: ['3×8-12', '3×8-12', '4×8-12'], repos: '1,5-2 min', consigne: 'Assis, les ischios sont étirés : meilleure croissance. Descente 3 s, étirement complet.' },
   { nom: 'Mollets debout', muscle: 'Mollets', blocs: ['3×8-12', '4×8-12', '4×8-12'], repos: '1,5 min', consigne: 'Machine ou presse. Pause 1-2 s en bas, étirement complet, montée complète.' },
-  { nom: 'Élévations latérales assis', muscle: 'Épaules', blocs: ['3×12-20', '3×12-20', '4×12-20'], repos: '1 min', consigne: 'Haltères ou machine. 3e passage hebdo des latérales : séries légères, sans élan. Bloc 3 : dernière série en drop set.' },
+  { nom: 'Élévations latérales assis', muscle: 'Épaules', blocs: ['3×12-20', '3×12-20', '4×12-20'], repos: '1 min', superset: 'A', consigne: 'Haltères ou machine. 3e passage hebdo des latérales : séries légères, sans élan. Superset avec l’oiseau penché. Bloc 3 : dernière série en drop set.' },
+  { nom: 'Oiseau penché haltères ou poulies', muscle: 'Épaules', blocs: ['3×12-20', '3×12-20', '3×12-20'], repos: '1 min', superset: 'A', consigne: 'Haltères ou poulies croisées. 2e passage hebdo des deltoïdes postérieurs. Buste penché, coudes légèrement fléchis, mouvement lent. Superset avec les latérales.' },
+  { nom: 'Haussements d’épaules', muscle: 'Trapèzes', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', consigne: 'Haltères ou barre. Monte les épaules vers les oreilles, pause 1 s en haut, descente 2 s. Pas de rotation d’épaules.' },
   { nom: 'Abdos : crunch poulie ou relevé de jambes', muscle: 'Abdos', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1 min', consigne: 'Crunch poulie à genoux ou relevé de jambes suspendu. Arrondis le dos, ne tire pas sur la nuque.' },
 ];
 
@@ -68,14 +72,16 @@ const UPPER_B: Def[] = [
   { nom: 'Rowing barre T', muscle: 'Dos', blocs: ['3×8-12', '3×8-12', '3×6-10'], repos: '2 min', consigne: 'Poitrine appuyée si possible : moins de lombaires. Pause 1 s en contraction.' },
   { nom: 'Pull-over poulie haute', muscle: 'Dos', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', consigne: 'Bras presque tendus, étirement du grand dorsal en haut.' },
   { nom: 'Barre au front', muscle: 'Triceps', blocs: ['3×8-12', '3×8-12', '3×8-12'], repos: '1,5 min', superset: 'B', consigne: 'Barre EZ, banc à 30°. Superset avec le curl. Si le coude tire : extension poulie corde.' },
-  { nom: 'Curl pupitre ou curl marteau', muscle: 'Biceps', blocs: ['3×8-12', '3×8-12', '3×8-12'], repos: '1,5 min', superset: 'B', consigne: 'Barre EZ ou haltères. Descente 3 s. Superset avec le triceps.' },
+  { nom: 'Curl pupitre barre EZ', muscle: 'Biceps', blocs: ['3×8-12', '3×8-12', '3×8-12'], repos: '1,5 min', superset: 'B', consigne: 'Ou curl spider. Chef court du biceps. Descente 3 s. Superset avec la barre au front.' },
+  { nom: 'Pushdown prise inversée', muscle: 'Triceps', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', superset: 'C', consigne: 'Prise en supination, ou extension unilatérale à la poulie. Cible le chef médial du triceps. Superset avec le curl poulie. Si le poignet tire : pushdown barre V.' },
+  { nom: 'Curl poulie derrière le corps', muscle: 'Biceps', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', superset: 'C', consigne: 'Poulie basse, ou curl bayesian. Biceps étiré (chef long). Superset avec le pushdown inversé.' },
 ];
 
 const LOWER_B: Def[] = [
   { nom: 'Soulevé de terre roumain', muscle: 'Ischios', blocs: ['3×6-10', '4×6-10', '4×5-8'], repos: '3 min', consigne: 'Barre. Hanches en arrière, barre collée, dos neutre, descends jusqu’à l’étirement maximal des ischios. Départ ≈ 80-90 kg × 8 (indicatif).' },
   { nom: 'Hack squat', muscle: 'Quadriceps', blocs: ['3×8-12', '3×8-12', '4×6-10'], repos: '2-3 min', consigne: 'Ou squat Smith pieds avancés. Pieds bas, amplitude maximale, descente 2 s.' },
   { nom: 'Hip thrust', muscle: 'Fessiers', blocs: ['3×8-12', '3×8-12', '3×6-10'], repos: '2 min', consigne: 'Barre ou machine. Point fort à entretenir : 3 séries suffisent. Pause 1 s en haut, menton rentré.' },
-  { nom: 'Leg curl allongé', muscle: 'Ischios', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', consigne: 'Hanches collées au banc, descente 3 s.' },
+  { nom: 'Leg curl allongé', muscle: 'Ischios', blocs: ['4×10-15', '4×10-15', '4×10-15'], repos: '1,5 min', consigne: 'Hanches collées au banc, descente 3 s.' },
   { nom: 'Fentes bulgares', muscle: 'Quadriceps', blocs: ['3×8-12', '3×8-12', '3×8-10'], repos: '1,5 min', cote: 'par jambe', consigne: 'Smith ou haltères. Buste légèrement penché : plus de fessiers ; droit : plus de quadriceps. Descente 2 s.' },
   { nom: 'Mollets assis', muscle: 'Mollets', blocs: ['3×10-15', '4×10-15', '4×10-15'], repos: '1,5 min', consigne: 'Cible le soléaire. Pause 1-2 s en bas.' },
   { nom: 'Abdos : gainage lesté ou ab wheel', muscle: 'Abdos', blocs: ['3×30-45', '3×30-45', '3×30-45'], repos: '1 min', unite: 'secondes', consigne: 'Bassin en rétroversion, ne creuse pas le dos. Les reps sont des secondes : note la durée tenue.' },
@@ -96,6 +102,7 @@ export function construireProgramme(aujourdhui: Date) {
     seancesParSemaine: 4,
     dateDebut: lundiDe(aujourdhui),
     statut: 'en_cours',
+    seedVersion: SEED_VERSION,
   };
   const exercices: Exercice[] = [];
   const seances: SeanceModele[] = [];
@@ -125,9 +132,15 @@ export function construireProgramme(aujourdhui: Date) {
   return { programme, exercices, seances, lignes };
 }
 
-/** Pré-charge le programme au premier lancement. Ne fait rien si un programme existe déjà. */
+/** Version du programme pré-chargé. 2 : programme retravaillé (toutes les portions des bras, épaules, trapèzes). */
+export const SEED_VERSION = 2;
+
+/** Pré-charge le programme au premier lancement, ou met à jour le programme en cours s'il vient d'une version plus ancienne. */
 export async function ensureSeed(base: MuscuDB = db, aujourdhui = new Date()): Promise<void> {
-  if ((await base.programmes.count()) > 0) return;
+  if ((await base.programmes.count()) > 0) {
+    await migrerProgramme(base);
+    return;
+  }
   const { programme, exercices, seances, lignes } = construireProgramme(aujourdhui);
   await base.transaction('rw', [base.exercices, base.programmes, base.seancesModeles, base.lignesModeles], async () => {
     await base.exercices.bulkPut(exercices);
@@ -135,4 +148,40 @@ export async function ensureSeed(base: MuscuDB = db, aujourdhui = new Date()): P
     await base.seancesModeles.bulkAdd(seances);
     await base.lignesModeles.bulkAdd(lignes);
   });
+}
+
+/**
+ * Remplace les séances du programme en cours par la nouvelle version du programme pré-chargé.
+ * L'historique (séances, séries) n'est pas touché ; une ligne dont l'exercice ne change pas garde son identifiant.
+ */
+export async function migrerProgramme(base: MuscuDB = db): Promise<boolean> {
+  const aMettreAJour = (await base.programmes.toArray()).filter((p) => p.statut === 'en_cours' && (p.seedVersion ?? 1) < SEED_VERSION);
+  if (aMettreAJour.length === 0) return false;
+  const nouveau = construireProgramme(new Date());
+  await base.transaction('rw', [base.programmes, base.seancesModeles, base.lignesModeles, base.exercices, base.remplacements], async () => {
+    for (const ex of nouveau.exercices) {
+      if (!(await base.exercices.get(ex.id))) await base.exercices.add(ex);
+    }
+    for (const p of aMettreAJour) {
+      const modeles = await base.seancesModeles.where('programmeId').equals(p.id).toArray();
+      for (const s of nouveau.seances) {
+        const suffixe = s.id.replace(/^sm-/, '');
+        const sm = modeles.find((m) => m.id === s.id || m.id.endsWith(`-${suffixe}`));
+        if (!sm) continue;
+        const anciennes = await base.lignesModeles.where('seanceModeleId').equals(sm.id).toArray();
+        const lignes = nouveau.lignes
+          .filter((l) => l.seanceModeleId === s.id)
+          .map((l) => ({ ...l, seanceModeleId: sm.id, id: anciennes.find((a) => a.exerciceId === l.exerciceId)?.id ?? `lm-${sm.id.replace(/^sm-/, '')}-${l.exerciceId.replace(/^ex-/, '')}` }));
+        const gardees = new Set(lignes.map((l) => l.id));
+        await base.lignesModeles.bulkDelete(anciennes.filter((a) => !gardees.has(a.id)).map((a) => a.id));
+        await base.lignesModeles.bulkPut(lignes);
+      }
+      await base.programmes.update(p.id, { seedVersion: SEED_VERSION });
+    }
+    // Les remplacements « tout le programme » d'une ligne disparue n'ont plus d'objet.
+    const lignesExistantes = new Set((await base.lignesModeles.toArray()).map((l) => l.id));
+    const orphelins = (await base.remplacements.toArray()).filter((r) => r.portee === 'programme' && !lignesExistantes.has(r.ligneId)).map((r) => r.id);
+    await base.remplacements.bulkDelete(orphelins);
+  });
+  return true;
 }

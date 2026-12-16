@@ -129,7 +129,7 @@ describe('remplacement, édition, sauvegarde et export', () => {
     const nouveau = await nouveauCycle(p2, true, new Date(2026, 11, 16), base);
     const c = (await chargerProgramme(base))!;
     expect(c.programme.id).toBe(nouveau.id);
-    expect(c.seances.map((x) => x.lignes.length)).toEqual([7, 7, 9, 7]);
+    expect(c.seances.map((x) => x.lignes.length)).toEqual([9, 9, 11, 7]);
     expect((await base.programmes.get(p.id))!.statut).toBe('termine');
     expect(await base.seriesRealisees.count()).toBe(1);
 
@@ -169,6 +169,6 @@ describe('remplacement, édition, sauvegarde et export', () => {
     expect(donnees(classeur[0]!)).toHaveLength(3);
     expect(donnees(classeur[1]!)).toHaveLength(2);
     expect(JSON.stringify(donnees(classeur[2]!))).toContain('85 × 7 · 87,5 × 6');
-    expect(donnees(classeur[4]!)).toHaveLength(31);
+    expect(donnees(classeur[4]!)).toHaveLength(37);
   });
 });

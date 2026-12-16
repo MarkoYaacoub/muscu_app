@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MuscuDB } from './db';
 import { cible, infoSemaine, lundiDe, rpeParDefaut, semaineCourante } from './planning';
 import { ajouterSerie, chargerProgramme, demarrerSeance, dernieresSeries, seriesDeSeance, terminerSeance, tonnage } from './repo';
-import { construireProgramme, ensureSeed, parseBloc, parseRepos } from './seed';
+import { construireProgramme, ensureSeed, migrerProgramme, parseBloc, parseRepos } from './seed';
 
 describe('programme pré-chargé', () => {
-  it('contient 4 séances de 7, 7, 9 et 7 exercices', () => {
+  it('contient 4 séances de 9, 9, 11 et 7 exercices', () => {
     const { seances, lignes } = construireProgramme(new Date(2026, 11, 16));
     expect(seances.map((s) => s.nom)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
     const nb = (id: string) => lignes.filter((l) => l.seanceModeleId === id).length;
-    expect([nb('sm-upper-a'), nb('sm-lower-a'), nb('sm-upper-b'), nb('sm-lower-b')]).toEqual([7, 7, 9, 7]);
+    expect([nb('sm-upper-a'), nb('sm-lower-a'), nb('sm-upper-b'), nb('sm-lower-b')]).toEqual([9, 9, 11, 7]);
   });
 
   it('lit les séries, reps et repos du tableur', () => {
@@ -74,9 +74,9 @@ describe('séance en base', () => {
   it('ne pré-charge le programme qu’une seule fois', async () => {
     await ensureSeed(base);
     expect(await base.programmes.count()).toBe(1);
-    expect(await base.lignesModeles.count()).toBe(30);
+    expect(await base.lignesModeles.count()).toBe(36);
     const charge = await chargerProgramme(base);
-    expect(charge?.seances.map((s) => s.lignes.length)).toEqual([7, 7, 9, 7]);
+    expect(charge?.seances.map((s) => s.lignes.length)).toEqual([9, 9, 11, 7]);
   });
 
   it('enregistre des séries, garde l’ordre suivi et retrouve la dernière perf', async () => {
@@ -101,5 +101,33 @@ describe('séance en base', () => {
     const derniere = await dernieresSeries('ex-squat-barre', prochaine.id, base);
     expect(derniere.map((s) => `${s.charge}x${s.reps}`)).toEqual(['85x8', '85x8']);
     expect(await dernieresSeries('ex-squat-barre', seance.id, base)).toEqual([]);
+  });
+});
+
+describe('mise à jour du programme déjà installé (v1 → v2)', () => {
+  it('ajoute les nouveaux exercices sans toucher à l’historique ni à la semaine en cours', async () => {
+    const base = new MuscuDB(`test-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    // On recrée l'état d'un iPhone en v1 : 7 exercices en Upper A, le curl pupitre ou marteau en Upper B, pas de version.
+    const upperA = (await base.lignesModeles.where('seanceModeleId').equals('sm-upper-a').toArray()).sort((a, b) => a.ordre - b.ordre);
+    await base.lignesModeles.bulkDelete(upperA.slice(7).map((l) => l.id));
+    await base.lignesModeles.update('lm-upper-b-9', { exerciceId: 'ex-curl-pupitre-ou-curl-marteau' });
+    await base.exercices.add({ id: 'ex-curl-pupitre-ou-curl-marteau', nom: 'Curl pupitre ou curl marteau', muscleCible: 'Biceps', musclesSecondaires: [], materiel: '', etapes: [], source: 'programme' });
+    await base.programmes.update('prog-1', { seedVersion: undefined, dateDebut: '2026-11-16' });
+    const s = await demarrerSeance('prog-1', 'sm-upper-b', 5, base);
+    await ajouterSerie({ seanceId: s.id, exerciceId: 'ex-curl-pupitre-ou-curl-marteau', numero: 1, charge: 30, reps: 10, rpe: 8, ligneId: 'lm-upper-b-9' }, base);
+
+    await ensureSeed(base);
+    const c = (await chargerProgramme(base))!;
+    expect(c.seances.map((x) => x.lignes.length)).toEqual([9, 9, 11, 7]);
+    expect(c.programme.dateDebut).toBe('2026-11-16');
+    expect(c.programme.seedVersion).toBe(2);
+    expect(c.seances[0]!.lignes[0]!.id).toBe('lm-upper-a-1');
+    expect(c.seances[2]!.lignes.map((l) => l.exercice.nom)).toContain('Curl pupitre barre EZ');
+    expect(c.seances[3]!.lignes.find((l) => l.exerciceId === 'ex-leg-curl-allonge')!.blocs[0].series).toBe(4);
+    expect(await base.seriesRealisees.count()).toBe(1);
+    // Une deuxième fois ne change plus rien.
+    expect(await migrerProgramme(base)).toBe(false);
   });
 });

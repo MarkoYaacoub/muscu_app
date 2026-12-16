@@ -19,6 +19,7 @@ export interface Programme {
   seancesParSemaine: number;
   dateDebut: string; // AAAA-MM-JJ
   statut: 'en_cours' | 'termine';
+  seedVersion?: number; // version du programme pré-chargé dont il vient
 }
 
 export interface SeanceModele {

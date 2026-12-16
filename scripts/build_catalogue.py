@@ -35,6 +35,14 @@ PROGRAMME = {
  'ex-souleve-de-terre-roumain': ('0085', 'Romanian_Deadlift'), 'ex-hack-squat': ('0743', 'Hack_Squat'), 'ex-hip-thrust': ('1409', 'Barbell_Hip_Thrust'),
  'ex-leg-curl-allonge': ('0586', 'Lying_Leg_Curls'), 'ex-fentes-bulgares': ('0410', 'Split_Squat_with_Dumbbells'),
  'ex-mollets-assis': ('0594', 'Seated_Calf_Raise'), 'ex-abdos-gainage-leste-ou-ab-wheel': ('2135', 'Plank'),
+ # Programme retravaillé (décembre 2026) : toutes les portions des bras, des épaules et des trapèzes.
+ 'ex-curl-marteau-corde-ou-halteres': ('0165', 'Cable_Hammer_Curls_-_Rope_Attachment'),
+ 'ex-pushdown-triceps-corde-ou-barre-v': ('0200', 'Triceps_Pushdown_-_Rope_Attachment'),
+ 'ex-oiseau-penche-halteres-ou-poulies': ('0380', 'Seated_Bent-Over_Rear_Delt_Raise'),
+ 'ex-haussements-d-epaules': ('0406', 'Dumbbell_Shrug'),
+ 'ex-curl-pupitre-barre-ez': ('0070', 'Preacher_Curl'),
+ 'ex-pushdown-prise-inversee': ('0207', 'Reverse_Grip_Triceps_Pushdown'),
+ 'ex-curl-poulie-derriere-le-corps': ('0190', 'Standing_One-Arm_Cable_Curl'),
 }
 QUADS = ('Squat', 'Hack squat', 'Presse', 'Fente', 'Leg extension', 'Step-up', 'Goblet', 'Box squat', 'Sissy')
 ISCHIOS = ('Soulevé de terre roumain', 'Soulevé de terre jambes tendues', 'Good morning', 'Leg curl')
