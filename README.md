@@ -29,7 +29,10 @@ Dans l'app, une ligne cardio se saisit en minutes + effort /10, avec l'appareil 
 
 - `src/screens` : les écrans (accueil, séance, fiche exercice, progression, programme, réglages).
 - `src/repo.ts`, `src/edition.ts` : lecture et écriture des données (Dexie).
-- `src/stats.ts` : progression (1RM estimé, records, double progression), fonctions pures.
+- `src/stats.ts` : statistiques (1RM estimé, records, plateau), fonctions pures.
+- `src/progression.ts` : objectifs de la prochaine séance (charge et reps par série), d'après la dernière séance et le RIR ressenti :
+  double progression, charge recalculée quand c'était bien plus facile que prévu, baisse d'environ 5 % quand c'était trop dur,
+  décharge à -10 %, série lourde + séries à -10 % au bloc 3. Règles reprises du moteur `progression.mjs` du programme.
 - `src/exportExcel.ts`, `src/sauvegarde.ts` : export .xlsx et sauvegarde JSON.
 - `src/seed.ts` : le programme Upper/Lower 12 semaines pré-chargé.
 - `scripts/build_catalogue.py` : génère `public/data/catalogue.json` et `src/data/programme-media.json`.

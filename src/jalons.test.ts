@@ -8,7 +8,7 @@ import { semaineCourante } from './planning';
 import { ajouterSerie, chargerProgramme, demarrerSeance, lignesDeSeance, referenceExercice, remplacer, seriesDeLigne, seriesDeSeance, supprimerSerie } from './repo';
 import { creerSauvegarde, lireSauvegarde, restaurer } from './sauvegarde';
 import { ensureSeed } from './seed';
-import { e1rm, objectifs, parSeance, parSemaine, plateau, records, recordsBattus, suggestion } from './stats';
+import { e1rm, parSeance, parSemaine, plateau, records, recordsBattus } from './stats';
 import type { Exercice, SerieRealisee } from './types';
 
 const serie = (p: Partial<SerieRealisee>): SerieRealisee => ({ id: Math.random().toString(), seanceRealiseeId: 's1', exerciceId: 'ex', numero: 1, charge: 80, reps: 8, rpe: 8, horodatage: 1, ...p });
@@ -19,14 +19,6 @@ describe('progression', () => {
     expect(e1rm(100, 1)).toBe(100);
     expect(e1rm(90, 8)).toBeCloseTo(114, 0);
     expect(e1rm(0, 8)).toBe(0);
-  });
-
-  it('propose +2,5 kg quand toute la fourchette est atteinte (double progression)', () => {
-    const der = [serie({ reps: 10, rpe: 7 }), serie({ reps: 10, rpe: 7.5 }), serie({ reps: 10, rpe: 7.5 })];
-    expect(suggestion(der, 6, 10, 7, 2.5)).toMatchObject({ charge: 82.5, reps: 6 });
-    expect(suggestion([serie({ reps: 8 }), serie({ reps: 7 })], 6, 10, 8, 2.5)).toMatchObject({ charge: 80, reps: 8 });
-    expect(suggestion([serie({ reps: 5, rpe: 10 })], 6, 10, 8, 2.5)).toMatchObject({ charge: 80, reps: 6 });
-    expect(suggestion([], 6, 10, 8, 2.5)).toBeUndefined();
   });
 
   it('agrège par séance, par semaine et trouve les records', () => {
@@ -178,26 +170,7 @@ describe('remplacement, édition, sauvegarde et export', () => {
   });
 });
 
-describe('objectifs par série', () => {
-  const c = { series: 3, repsMin: 6, repsMax: 10 };
-  const prec = (reps: number[], charge = 80, rpe = 8) => reps.map((r, i) => serie({ numero: i + 1, charge, reps: r, rpe }));
-
-  it('vise une rep de plus sur chaque série, à la même charge', () => {
-    const o = objectifs(prec([10, 9, 8]), c, 8, 2.5, false)!;
-    expect(o.series.map((s) => `${s.charge}x${s.reps}`)).toEqual(['80x10', '80x10', '80x9']);
-    expect(o.series[1]!.precedente?.reps).toBe(9);
-  });
-
-  it('monte d’un cran quand toute la fourchette est faite, et repart du bas', () => {
-    expect(objectifs(prec([10, 10, 10]), c, 8, 2.5, false)!.series.map((s) => `${s.charge}x${s.reps}`)).toEqual(['82.5x6', '82.5x6', '82.5x6']);
-    // Trop dur (RPE 10) : pas de montée, et pas de rep en plus sur la série à l'échec.
-    expect(objectifs(prec([10, 10, 10], 80, 10), c, 8, 2.5, false)!.series.map((s) => s.reps)).toEqual([10, 10, 10]);
-  });
-
-  it('allège de 10 % en semaine de décharge', () => {
-    expect(objectifs(prec([10, 9, 8]), c, 6, 2.5, true)!.series[0]).toMatchObject({ charge: 72.5, reps: 6 });
-  });
-
+describe('plateau', () => {
   it('repère un plateau après 3 séances sans progrès', () => {
     const pts = (v: number[]) => v.map((e, i) => ({ seanceId: `${i}`, date: '', horodatage: i, chargeMax: 0, repsAChargeMax: 0, volume: 0, e1rmMax: e, repsMax: 0, repsTotal: 0, series: [] }));
     expect(plateau(pts([100, 104, 102, 103, 104]))).toBe(true);

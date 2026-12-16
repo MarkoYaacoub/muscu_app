@@ -6,9 +6,9 @@ import { Stepper } from '../components/Stepper';
 import { db, lireReglages } from '../db';
 import { ajouterLigne, changerExercice, deplacerLigne, libelleRepos, majLigne, supprimerLigne } from '../edition';
 import { useNav } from '../nav';
-import { infoSemaine, libelleCible } from '../planning';
+import { texteBloc } from '../planning';
 import { chargerProgramme, type LigneAvecExercice } from '../repo';
-import type { BlocCible, LigneModele, SeanceModele } from '../types';
+import type { LigneModele, SeanceModele } from '../types';
 
 /** Modifier une séance du programme (US03) : ajouter, retirer, réordonner, séries, reps, repos. */
 export function Editeur({ modeleId }: { modeleId: string }) {
@@ -31,7 +31,6 @@ export function Editeur({ modeleId }: { modeleId: string }) {
   }, [modeleId]);
 
   if (!modele) return <main />;
-  const bloc = (b: BlocCible) => `${b.series}×${b.repsMin}-${b.repsMax}`;
 
   return (
     <main>
@@ -46,7 +45,7 @@ export function Editeur({ modeleId }: { modeleId: string }) {
             <button type="button" class="ex-texte" onClick={() => setEdite(l)}>
               <strong>{i + 1}. {l.exercice.nom}</strong>
               <small>
-                {l.unite === 'cardio' ? libelleCible(l, infoSemaine(1)) : `${l.blocs.map(bloc).join(' · ')}${l.unite === 'secondes' ? ' s' : ''} · repos ${l.reposLabel}`}
+                {l.unite === 'cardio' ? texteBloc(l.blocs[0]!, l) : `${l.blocs.map((b) => texteBloc(b, l)).join(' · ')} · repos ${l.reposLabel}`}
                 {l.superset ? ` · superset ${l.superset}` : ''}
               </small>
               {l.remplacement && <small>Remplace {l.exerciceBase.nom} pour tout le programme</small>}
@@ -91,11 +90,12 @@ function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: (
   const [choix, setChoix] = useState(false);
   const [blocActif, setBlocActif] = useState(0);
 
-  const majBloc = (champ: keyof BlocCible, v: number) =>
+  const majBloc = (champ: 'series' | 'repsMin' | 'repsMax', v: number) =>
     setBlocs((anciens) => {
       const suivant = anciens.map((b) => ({ ...b }));
       const b = suivant[blocActif]!;
       b[champ] = v;
+      if (champ === 'series' && b.lourde && v <= b.lourde.series) b.series = b.lourde.series + 1;
       if (champ === 'repsMin' && b.repsMax < v) b.repsMax = v;
       if (champ === 'repsMax' && b.repsMin > v) b.repsMin = v;
       return suivant;
@@ -132,7 +132,13 @@ function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: (
         ))}
       </div>}
       {blocs.length > 1 && <p class="aide">Chaque bloc correspond à une période du programme (voir l’onglet Programme). Les semaines de décharge gardent la moitié des séries.</p>}
-      <Stepper compact label="Séries" valeur={b.series} pas={1} min={1} max={10} onChange={(v) => majBloc('series', v)} />
+      {b.lourde && (
+        <p class="aide">
+          Série lourde en tête : {b.lourde.series}×{b.lourde.repsMin}-{b.lourde.repsMax}, puis les autres séries à -{Math.round((1 - (b.allegement ?? 0.9)) * 100)} %. Les réglages ci-dessous concernent les séries allégées.{' '}
+          <button type="button" class="lien sombre" onClick={() => setBlocs((a) => a.map((x, i) => (i === blocActif ? { series: x.series, repsMin: x.repsMin, repsMax: x.repsMax } : x)))}>Retirer la série lourde</button>
+        </p>
+      )}
+      <Stepper compact label={b.lourde ? 'Séries (lourde comprise)' : 'Séries'} valeur={b.series} pas={1} min={1} max={10} onChange={(v) => majBloc('series', v)} />
       <Stepper compact label={ligne.unite === 'reps' ? 'Reps mini' : 'Durée mini'} unite={ligne.unite === 'cardio' ? 'min' : ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMin} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMin', v)} />
       <Stepper compact label={ligne.unite === 'reps' ? 'Reps maxi' : 'Durée maxi'} unite={ligne.unite === 'cardio' ? 'min' : ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMax} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMax', v)} />
       {ligne.unite !== 'cardio' && <Stepper compact label="Repos" unite={libelleRepos(repos)} valeur={repos} pas={15} min={15} max={600} onChange={setRepos} />}

@@ -9,13 +9,14 @@ import { CarteRepos } from '../components/Repos';
 import { Stepper } from '../components/Stepper';
 import { db, lireReglages, REGLAGES_PAR_DEFAUT } from '../db';
 import { useNav } from '../nav';
-import { cible, infoSemaine, libelleCible, rirDeRpe, rpeDeRir, rpeParDefaut } from '../planning';
+import { cible, infoSemaine, libelleCible, planSerie, rirDeRpe, rirTexte, rirVise, rpeDeRir, texteBloc, typeLigne } from '../planning';
+import { objectifs, type Objectifs } from '../progression';
 import { arreterRepos, lancerRepos } from '../repos';
 import {
   ajouterSerie,
   lignesDeSeance,
   modifierSerie,
-  referenceExercice,
+  referenceDetaillee,
   remplacer,
   seriesDeLigne,
   seriesDeSeance,
@@ -23,7 +24,7 @@ import {
   supprimerSerie,
   type LigneAvecExercice,
 } from '../repo';
-import { formatKg, objectifs, parSeance, plateau, type Objectifs } from '../stats';
+import { formatKg, parSeance, plateau } from '../stats';
 import type { Exercice, Programme, Reglages, SeanceRealisee, SerieRealisee } from '../types';
 import { useEcranAllume } from './Seance';
 
@@ -61,11 +62,19 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     setToutes(series);
     setReglages(r);
     if (!ligne) return;
-    const ref = await referenceExercice(ligne.exercice.id, s.id);
+    const reference = await referenceDetaillee(ligne.exercice.id, s.id);
+    const ref = reference.series;
     setPrecedentes(ref);
     const info = infoSemaine(s.semaine, l?.charge.programme);
     const c = cible(ligne, info);
-    const o = ligne.unite === 'reps' ? objectifs(ref, c, rpeParDefaut(info), r.pasCharge, info.decharge) : undefined;
+    const type = typeLigne(ligne, ligne.exercice.nom);
+    // La dernière fois : son RIR visé et ses séries lourdes éventuelles.
+    const infoAvant = reference.seance ? infoSemaine(reference.seance.semaine, reference.programme) : info;
+    const lourdesAvant = reference.seance ? (cible(ligne, infoAvant).lourde?.series ?? 0) : 0;
+    const o =
+      ligne.unite === 'reps'
+        ? objectifs(ref, c, { rirAvant: rirVise(infoAvant, type), rirApres: rirVise(info, type), pas: r.pasCharge, decharge: info.decharge, lourdesAvant })
+        : undefined;
     setObj(o);
     // Plateau : calculé sur les vraies séances (hors décharge) de cet exercice.
     const historiqueEx = (await seriesExercice(ligne.exercice.id)).filter((x) => x.seanceRealiseeId !== s.id);
@@ -76,11 +85,14 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     const miennes = seriesDeLigne(series, ligne);
     const derniere = miennes.at(-1);
     const prochaine = o?.series[miennes.length];
-    setCharge(derniere?.charge ?? prochaine?.charge ?? ref[miennes.length]?.charge ?? ref[0]?.charge ?? 0);
+    // Passage de la série lourde aux séries allégées : on part de la charge allégée.
+    const versAllegees = !!c.lourde && miennes.length === c.lourde.series && derniere;
+    const allegee = derniere ? Math.round((derniere.charge * (c.allegement ?? 0.9)) / r.pasCharge) * r.pasCharge : 0;
+    setCharge(versAllegees ? (prochaine?.charge ?? allegee) : (derniere?.charge ?? prochaine?.charge ?? ref[miennes.length]?.charge ?? ref[0]?.charge ?? 0));
     setReps(prochaine?.reps ?? ref[miennes.length]?.reps ?? derniere?.reps ?? c.repsMin);
     const cardio = ligne.unite === 'cardio';
     if (cardio) setReps(c.repsMin);
-    const depart = Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeParDefaut(info)));
+    const depart = Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeDeRir(rirVise(info, type))));
     setRpe(cardio ? depart : Math.min(10, Math.max(4, depart))); // RIR 0 à 6
     setAppareil(derniere?.appareil ?? ref[0]?.appareil ?? ligne.options?.[0] ?? '');
   }
@@ -200,8 +212,8 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           </div>
         ) : (
           <div class="stats">
-            <div><strong>{libelleCible(ligne, info)}</strong><span>objectif</span></div>
-            <div><strong>{info.rirComposes}</strong><span>RIR visé</span></div>
+            <div><strong>{texteBloc(c, ligne, true)}</strong><span>objectif</span></div>
+            <div><strong>{rirTexte(info, typeLigne(ligne, ex.nom))}</strong><span>RIR visé</span></div>
             <div><strong>{ligne.reposLabel}</strong><span>repos</span></div>
           </div>
         )}
@@ -214,7 +226,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         <div class="kicker">
           {cardio
             ? edition ? 'Correction du cardio' : complet ? (enPlus ? 'Cardio en plus' : 'Cardio fait ✓') : c.series > 1 ? `Bloc ${numero} sur ${c.series}` : 'Cardio'
-            : edition ? `Correction de la série ${edition.numero}` : complet ? (enPlus ? `Série en plus (${numero})` : `${c.series} séries faites ✓`) : `Série ${numero} sur ${c.series}`}
+            : edition ? `Correction de la série ${edition.numero}` : complet ? (enPlus ? `Série en plus (${numero})` : `${c.series} séries faites ✓`) : `Série ${numero} sur ${c.series}${c.lourde ? (planSerie(c, numero).lourde ? ' · lourde' : ` · à -${Math.round((1 - (c.allegement ?? 0.9)) * 100)} %`) : ''}`}
         </div>
         {saisieOuverte && !edition && (precedenteSerie || objectifSerie) && (
           <div class="reperes">
@@ -250,7 +262,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         {saisieOuverte && !cardio && (
           <>
             <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle clavier={false} />
-            <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} clavier={false} />
+            <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${planSerie(c, numero).repsMin}-${planSerie(c, numero).repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} clavier={false} />
             <Stepper label="RIR" unite="reps en réserve · 0 = échec" valeur={rirDeRpe(rpe)} pas={1} min={0} max={6} onChange={(v) => setRpe(rpeDeRir(v))} clavier={false} />
           </>
         )}

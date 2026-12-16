@@ -60,6 +60,26 @@ export function lireBloc(c: Cellule): { bloc: BlocCible; secondes: boolean; cote
     const b = duree[3] ? Number(duree[3]) : a;
     return { bloc: { series: duree[1] ? Number(duree[1]) : 1, repsMin: Math.min(a, b), repsMax: Math.max(a, b) }, secondes: false, minutes: true };
   }
+  // Série lourde puis séries allégées : « 1×3-5 + 3×6-8 (-10 %) »
+  const lourd = /(\d+)\s*[×xX*]\s*(\d+)(?:\s*(?:-|–|à|a)\s*(\d+))?\s*\+\s*(\d+)\s*[×xX*]\s*(\d+)(?:\s*(?:-|–|à|a)\s*(\d+))?/.exec(t);
+  if (lourd) {
+    const [l1, l2, l3, n, a, b] = [1, 2, 3, 4, 5, 6].map((i) => (lourd[i] ? Number(lourd[i]) : undefined));
+    const apres = t.slice(lourd.index + lourd[0].length);
+    const pct = /[-−–]\s*(\d+(?:\.\d+)?)\s*%/.exec(apres);
+    if (l1! >= 1 && n! >= 1 && l2! >= 1 && a! >= 1) {
+      return {
+        bloc: {
+          series: l1! + n!,
+          repsMin: Math.min(a!, b ?? a!),
+          repsMax: Math.max(a!, b ?? a!),
+          lourde: { series: l1!, repsMin: Math.min(l2!, l3 ?? l2!), repsMax: Math.max(l2!, l3 ?? l2!) },
+          allegement: pct ? Math.round((1 - Number(pct[1]) / 100) * 100) / 100 : 0.9,
+        },
+        secondes: false,
+        cote: /par (jambe|bras|côté|cote)/i.exec(apres)?.[0]?.replace(/cote$/i, 'côté'),
+      };
+    }
+  }
   const m = /(\d+)\s*[×xX*]\s*(\d+)(?:\s*(?:-|–|à|a)\s*(\d+))?/.exec(t);
   if (!m) return undefined;
   const series = Number(m[1]);

@@ -1,7 +1,7 @@
 // Export Excel de fin de programme (US27, US29) : une ligne par série, un récap, une vue par semaine.
 import type { Row, Sheet } from 'write-excel-file/browser';
 import { db, type MuscuDB } from './db';
-import { resumeBlocs, rirDeRpe } from './planning';
+import { resumeBlocs, rirDeRpe, texteBloc } from './planning';
 import { chargerProgramme, type ProgrammeCharge } from './repo';
 import { e1rm, parSeance, records } from './stats';
 import type { Exercice, SeanceRealisee, SerieRealisee } from './types';
@@ -143,11 +143,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
   const programme: Row[] = [['Séance', 'Exercice', ...blocsEntete, 'Repos', 'Consignes'].map(titre)];
   for (const bloc of charge.seances) {
     for (const l of bloc.lignes) {
-      const b = (i: number) => {
-        const c = l.blocs[Math.min(i, l.blocs.length - 1)]!;
-        if (l.unite === 'cardio') return `${c.series > 1 ? `${c.series}×` : ''}${c.repsMin === c.repsMax ? c.repsMin : `${c.repsMin}-${c.repsMax}`} min`;
-        return `${c.series}×${c.repsMin}-${c.repsMax}${l.unite === 'secondes' ? ' s' : ''}${l.cote ? ` ${l.cote}` : ''}`;
-      };
+      const b = (i: number) => texteBloc(l.blocs[Math.min(i, l.blocs.length - 1)]!, l);
       programme.push([bloc.modele.nom, l.exercice.nom, ...Array.from({ length: nbBlocs }, (_, i) => b(i)), l.reposLabel, l.consigne]);
     }
   }

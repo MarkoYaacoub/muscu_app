@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MuscuDB } from './db';
 import { cible, infoSemaine, lundiDe, rpeParDefaut, semaineCourante } from './planning';
 import { ajouterSerie, chargerProgramme, demarrerSeance, dernieresSeries, seriesDeSeance, terminerSeance, tonnage } from './repo';
-import { construireProgramme, ensureSeed, migrerProgramme, parseBloc, parseRepos } from './seed';
+import { construireProgramme, ensureSeed, migrerProgramme, parseBloc, parseRepos, SEED_VERSION } from './seed';
 
 describe('programme pré-chargé', () => {
   it('contient 4 séances de 10, 9, 11 et 9 exercices (cardio compris)', () => {
@@ -55,7 +55,8 @@ describe('planning', () => {
     expect(cible(squat, infoSemaine(2)).series).toBe(3);
     expect(cible(squat, infoSemaine(5)).series).toBe(4);
     expect(cible(squat, infoSemaine(8)).series).toBe(2);
-    expect(cible(squat, infoSemaine(9))).toEqual({ series: 4, repsMin: 5, repsMax: 8 });
+    expect(cible(squat, infoSemaine(9))).toEqual({ series: 4, repsMin: 6, repsMax: 8, lourde: { series: 1, repsMin: 3, repsMax: 5 }, allegement: 0.9 });
+    expect(cible(squat, infoSemaine(12))).toEqual({ series: 2, repsMin: 6, repsMax: 8 });
   });
 
   it('propose un RPE de 10 moins le RIR de la semaine', () => {
@@ -122,7 +123,7 @@ describe('mise à jour du programme déjà installé (v1 → dernière version)'
     const c = (await chargerProgramme(base))!;
     expect(c.seances.map((x) => x.lignes.length)).toEqual([10, 9, 11, 9]);
     expect(c.programme.dateDebut).toBe('2026-11-16');
-    expect(c.programme.seedVersion).toBe(3);
+    expect(c.programme.seedVersion).toBe(SEED_VERSION);
     expect(c.seances[0]!.lignes[0]!.id).toBe('lm-upper-a-1');
     expect(c.seances[2]!.lignes.map((l) => l.exercice.nom)).toContain('Curl pupitre barre EZ');
     expect(c.seances[3]!.lignes.find((l) => l.exerciceId === 'ex-leg-curl-allonge')!.blocs[0].series).toBe(4);

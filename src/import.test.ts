@@ -6,7 +6,7 @@ import { appliquerImport, feuillesModele } from './importer';
 import { devinerMuscle, lireBloc, lireClasseur, lireRepos, rapprocher, separerNom, type Feuille } from './importProgramme';
 import { cible, infoSemaine, libelleCible } from './planning';
 import { ajouterSerie, chargerProgramme, demarrerSeance } from './repo';
-import { ensureSeed, migrerProgramme } from './seed';
+import { ensureSeed, migrerProgramme, SEED_VERSION } from './seed';
 
 describe('lecture des cellules', () => {
   it('lit séries × reps sous plusieurs formes', () => {
@@ -185,7 +185,7 @@ describe('cardio', () => {
     const c = (await chargerProgramme(base))!;
     expect(c.seances.map((x) => x.lignes.length)).toEqual([10, 9, 11, 9]);
     expect(c.seances[0]!.lignes.at(-1)!.exercice.id).toBe(c.seances[3]!.lignes.at(-1)!.exercice.id); // le même exercice cardio, un seul historique
-    expect(c.programme.seedVersion).toBe(3);
+    expect(c.programme.seedVersion).toBe(SEED_VERSION);
     expect(await base.seriesRealisees.count()).toBe(1);
   });
 });

@@ -2,7 +2,7 @@
 import { chargerCatalogue, type EntreeCatalogue } from './catalogue';
 import { db, type MuscuDB } from './db';
 import { lireClasseur, rapprocher, type Feuille, type ProgrammeImporte, type Rapprochement } from './importProgramme';
-import { infoSemaine, lundiDe, resumeBlocs } from './planning';
+import { infoSemaine, lundiDe, resumeBlocs, texteBloc } from './planning';
 import type { ProgrammeCharge } from './repo';
 import type { Programme } from './types';
 
@@ -115,12 +115,7 @@ export function feuillesModele(charge: ProgrammeCharge): Feuille[] {
       ['Exercice', ...enteteBlocs, 'Repos', 'Consignes', 'Muscle', 'Superset'],
       ...s.lignes.map((l) => [
         l.unite === 'cardio' && l.options?.length ? `${l.exercice.nom} : ${l.options.map((o) => o.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' ou $1')}` : l.exercice.nom,
-        ...Array.from({ length: nbBlocs }, (_, k) => {
-          const b = l.blocs[Math.min(k, l.blocs.length - 1)]!;
-          const reps = b.repsMin === b.repsMax ? `${b.repsMin}` : `${b.repsMin}-${b.repsMax}`;
-          if (l.unite === 'cardio') return b.series > 1 ? `${b.series}×${reps} min` : `${reps} min`;
-          return `${b.series}×${reps}${l.unite === 'secondes' ? ' s' : ''}${l.cote ? ` ${l.cote}` : ''}`;
-        }),
+        ...Array.from({ length: nbBlocs }, (_, k) => texteBloc(l.blocs[Math.min(k, l.blocs.length - 1)]!, l)),
         l.reposLabel,
         l.consigne,
         l.exercice.muscleCible,

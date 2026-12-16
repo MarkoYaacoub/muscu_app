@@ -42,9 +42,15 @@ export interface SeanceModele {
 }
 
 export interface BlocCible {
+  /** Nombre total de séries (séries lourdes comprises). */
   series: number;
+  /** Fourchette des séries de travail (avec une série lourde : celle des séries allégées). */
   repsMin: number;
   repsMax: number;
+  /** Série(s) lourde(s) en tête, puis séries allégées : « 1×3-5 + 3×6-8 (-10 %) ». */
+  lourde?: { series: number; repsMin: number; repsMax: number };
+  /** Charge des séries allégées par rapport à la série lourde (0,9 = -10 %). */
+  allegement?: number;
 }
 
 export interface LigneModele {
@@ -58,6 +64,8 @@ export interface LigneModele {
   unite: 'reps' | 'secondes' | 'cardio';
   cote?: string; // « par jambe »
   options?: string[]; // cardio : appareils au choix (vélo, elliptique…)
+  /** Polyarticulaire ou isolation : décide du RIR visé (colonnes « RIR composés » / « RIR isolations »). Deviné d'après le nom s'il manque. */
+  type?: 'compose' | 'isolation';
   reposSec: number;
   reposLabel: string;
   consigne: string;

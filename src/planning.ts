@@ -71,18 +71,57 @@ export function resumeBlocs(programme: AvecPlanning, nbSemaines: number): { sema
 /** Séries et reps à viser : la décharge garde environ la moitié des séries. */
 export function cible(ligne: LigneModele, info: InfoSemaine): BlocCible {
   const base = ligne.blocs[Math.min(info.bloc, ligne.blocs.length - 1)]!;
-  return info.decharge ? { ...base, series: Math.max(1, Math.round(base.series / 2)) } : base;
+  if (!info.decharge) return base;
+  // Décharge : environ la moitié des séries, sans série lourde.
+  return { series: Math.max(1, Math.round(base.series / 2)), repsMin: base.repsMin, repsMax: base.repsMax };
 }
 
 export function libelleCible(ligne: LigneModele, info: InfoSemaine): string {
-  const c = cible(ligne, info);
-  if (ligne.unite === 'cardio') {
-    const duree = c.repsMin === c.repsMax ? `${c.repsMin}` : `${c.repsMin}-${c.repsMax}`;
-    return c.series > 1 ? `${c.series}×${duree} min` : `${duree} min`;
-  }
+  return texteBloc(cible(ligne, info), ligne);
+}
+
+const fourchette = (a: number, b: number) => (a === b ? `${a}` : `${a}-${b}`);
+
+/** Texte d'un bloc, tel qu'on l'écrit dans le tableur : « 3×8-12 par jambe », « 1×3-5 + 3×6-8 (-10 %) », « 15 min ». */
+export function texteBloc(c: BlocCible, ligne: Pick<LigneModele, 'unite' | 'cote'>, court = false): string {
+  if (ligne.unite === 'cardio') return c.series > 1 ? `${c.series}×${fourchette(c.repsMin, c.repsMax)} min` : `${fourchette(c.repsMin, c.repsMax)} min`;
   const unite = ligne.unite === 'secondes' ? ' s' : '';
   const cote = ligne.cote ? ` ${ligne.cote}` : '';
-  return `${c.series}×${c.repsMin}-${c.repsMax}${unite}${cote}`;
+  if (c.lourde) {
+    const allegees = Math.max(0, c.series - c.lourde.series);
+    const pct = Math.round((1 - (c.allegement ?? 0.9)) * 100);
+    return `${c.lourde.series}×${fourchette(c.lourde.repsMin, c.lourde.repsMax)} + ${allegees}×${fourchette(c.repsMin, c.repsMax)}${unite}${cote}${court ? '' : ` (-${pct} %)`}`;
+  }
+  return `${c.series}×${fourchette(c.repsMin, c.repsMax)}${unite}${cote}`;
+}
+
+/** Ce qu'on vise sur la série n : série lourde ou série de travail. */
+export function planSerie(c: BlocCible, numero: number): { lourde: boolean; repsMin: number; repsMax: number } {
+  if (c.lourde && numero <= c.lourde.series) return { lourde: true, repsMin: c.lourde.repsMin, repsMax: c.lourde.repsMax };
+  return { lourde: false, repsMin: c.repsMin, repsMax: c.repsMax };
+}
+
+const POLYARTICULAIRES = /(developpe|squat|presse|souleve|rowing|tirage|traction|dips|pompe|hip thrust|fente|hack|good morning|pull[- ]?up|chin[- ]?up|bench|deadlift|row\b|military|overhead press|leg press)/;
+
+/** Polyarticulaire ou isolation : donné par le programme, sinon deviné d'après le nom. */
+export function typeLigne(ligne: Pick<LigneModele, 'type'>, nomExercice: string): 'compose' | 'isolation' {
+  if (ligne.type) return ligne.type;
+  const nom = nomExercice.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return POLYARTICULAIRES.test(nom) ? 'compose' : 'isolation';
+}
+
+/** RIR visé, en texte court (« 1-2 »), pour un polyarticulaire ou une isolation. */
+export function rirTexte(info: InfoSemaine, type: 'compose' | 'isolation'): string {
+  const t = type === 'isolation' ? info.rirIso : info.rirComposes;
+  return /^\s*\d+(?:\s*[-–]\s*\d+)?/.exec(t)?.[0].replace(/\s+/g, '') ?? t;
+}
+
+/** RIR visé en chiffre : le haut de la fourchette (« 1-2 » → 2), 4 en décharge. */
+export function rirVise(info: InfoSemaine, type: 'compose' | 'isolation'): number {
+  if (info.decharge) return 4;
+  const m = /^\s*(\d+)(?:\s*[-–]\s*(\d+))?/.exec(type === 'isolation' ? info.rirIso : info.rirComposes);
+  if (!m) return type === 'isolation' ? 2 : 3;
+  return Math.max(Number(m[1]), Number(m[2] ?? m[1]));
 }
 
 /**
