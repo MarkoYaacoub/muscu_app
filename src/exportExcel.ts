@@ -1,6 +1,7 @@
 // Export Excel de fin de programme (US27, US29) : une ligne par série, un récap, une vue par semaine.
 import type { Row, Sheet } from 'write-excel-file/browser';
 import { db, type MuscuDB } from './db';
+import { resumeBlocs } from './planning';
 import { chargerProgramme, type ProgrammeCharge } from './repo';
 import { e1rm, parSeance, records } from './stats';
 import type { Exercice, SeanceRealisee, SerieRealisee } from './types';
@@ -125,11 +126,17 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
   ];
 
   // 5. Le programme lui-même.
-  const programme: Row[] = [['Séance', 'Exercice', 'Bloc 1 (S1-S4)', 'Bloc 2 (S5-S8)', 'Bloc 3 (S9-S12)', 'Repos', 'Consignes'].map(titre)];
+  const nbBlocs = Math.max(1, ...charge.seances.flatMap((s) => s.lignes.map((l) => l.blocs.length)));
+  const blocsEntete = resumeBlocs(charge.programme, nbSemaines).slice(0, nbBlocs).map((b, i) => `Bloc ${i + 1} (${b.semaines})`);
+  while (blocsEntete.length < nbBlocs) blocsEntete.push(`Bloc ${blocsEntete.length + 1}`);
+  const programme: Row[] = [['Séance', 'Exercice', ...blocsEntete, 'Repos', 'Consignes'].map(titre)];
   for (const bloc of charge.seances) {
     for (const l of bloc.lignes) {
-      const b = (i: 0 | 1 | 2) => `${l.blocs[i].series}×${l.blocs[i].repsMin}-${l.blocs[i].repsMax}${l.unite === 'secondes' ? ' s' : ''}`;
-      programme.push([bloc.modele.nom, l.exercice.nom, b(0), b(1), b(2), l.reposLabel, l.consigne]);
+      const b = (i: number) => {
+        const c = l.blocs[Math.min(i, l.blocs.length - 1)]!;
+        return `${c.series}×${c.repsMin}-${c.repsMax}${l.unite === 'secondes' ? ' s' : ''}${l.cote ? ` ${l.cote}` : ''}`;
+      };
+      programme.push([bloc.modele.nom, l.exercice.nom, ...Array.from({ length: nbBlocs }, (_, i) => b(i)), l.reposLabel, l.consigne]);
     }
   }
 
@@ -139,7 +146,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
     { sheet: 'Récap', data: recap, columns: largeurs(34, 12, 9, 8, 14, 10, 14, 15, 14, 13, 16), stickyRowsCount: 1 },
     { sheet: 'Par semaine', data: parSemaine, columns: largeurs(34, ...Array.from({ length: nbSemaines }, () => 16)), stickyColumnsCount: 1 },
     { sheet: 'Séances', data: lignesSeances, columns: largeurs(11, 8, 12, 10, 11, 8, 12), stickyRowsCount: 1 },
-    { sheet: 'Programme', data: programme, columns: largeurs(10, 34, 14, 14, 14, 10, 80) },
+    { sheet: 'Programme', data: programme, columns: largeurs(10, 34, ...Array.from({ length: nbBlocs }, () => 16), 10, 80) },
   ];
 }
 

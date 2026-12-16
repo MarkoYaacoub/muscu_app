@@ -7,7 +7,7 @@ import { arreterRepos } from '../repos';
 import { lignesDeSeance, seriesDeLigne, seriesDeSeance, terminerSeance, tonnage, type LigneAvecExercice } from '../repo';
 import { recordsBattus, formatKg } from '../stats';
 import { formater } from '../timer';
-import type { SeanceRealisee, SerieRealisee } from '../types';
+import type { Programme, SeanceRealisee, SerieRealisee } from '../types';
 import { creerWakeLock } from '../wakelock';
 
 /** Garde l'écran allumé tant que la séance est ouverte (US13). */
@@ -26,6 +26,7 @@ export function useEcranAllume(actif: boolean) {
 export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?: boolean }) {
   const nav = useNav();
   const [seance, setSeance] = useState<SeanceRealisee>();
+  const [programme, setProgramme] = useState<Programme>();
   const [nom, setNom] = useState('');
   const [lignes, setLignes] = useState<LigneAvecExercice[]>([]);
   const [series, setSeries] = useState<SerieRealisee[]>([]);
@@ -41,6 +42,7 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
       const l = await lignesDeSeance(s);
       setSeance(s);
       setNom(l?.modele.nom ?? '');
+      setProgramme(l?.charge.programme);
       setLignes(l?.lignes ?? []);
       setSeries(await seriesDeSeance(seanceId));
     })();
@@ -59,7 +61,7 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
   }, [fin]);
 
   if (!seance) return <main />;
-  const info = infoSemaine(seance.semaine);
+  const info = infoSemaine(seance.semaine, programme);
   const faitesDe = (l: LigneAvecExercice) => seriesDeLigne(series, l).length;
   const complets = lignes.filter((l) => faitesDe(l) >= cible(l, info).series);
   const nonFaits = lignes.filter((l) => faitesDe(l) === 0);

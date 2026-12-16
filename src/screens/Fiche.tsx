@@ -24,12 +24,13 @@ import {
   type LigneAvecExercice,
 } from '../repo';
 import { formatKg, objectifs, parSeance, plateau, type Objectifs } from '../stats';
-import type { Exercice, Reglages, SeanceRealisee, SerieRealisee } from '../types';
+import type { Exercice, Programme, Reglages, SeanceRealisee, SerieRealisee } from '../types';
 import { useEcranAllume } from './Seance';
 
 export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string }) {
   const nav = useNav();
   const [seance, setSeance] = useState<SeanceRealisee>();
+  const [programme, setProgramme] = useState<Programme>();
   const [lignes, setLignes] = useState<LigneAvecExercice[]>([]);
   const [toutes, setToutes] = useState<SerieRealisee[]>([]);
   const [precedentes, setPrecedentes] = useState<SerieRealisee[]>([]);
@@ -54,20 +55,21 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     const lgn = l?.lignes ?? [];
     const ligne = lgn.find((x) => x.id === ligneId);
     setSeance(s);
+    setProgramme(l?.charge.programme);
     setLignes(lgn);
     setToutes(series);
     setReglages(r);
     if (!ligne) return;
     const ref = await referenceExercice(ligne.exercice.id, s.id);
     setPrecedentes(ref);
-    const info = infoSemaine(s.semaine);
+    const info = infoSemaine(s.semaine, l?.charge.programme);
     const c = cible(ligne, info);
     const o = ligne.unite === 'reps' ? objectifs(ref, c, rpeParDefaut(info), r.pasCharge, info.decharge) : undefined;
     setObj(o);
     // Plateau : calculé sur les vraies séances (hors décharge) de cet exercice.
     const historiqueEx = (await seriesExercice(ligne.exercice.id)).filter((x) => x.seanceRealiseeId !== s.id);
     const seancesEx = new Map((await db.seancesRealisees.bulkGet([...new Set(historiqueEx.map((x) => x.seanceRealiseeId))])).flatMap((x) => (x ? [[x.id, x] as const] : [])));
-    setEnPlateau(plateau(parSeance(historiqueEx, seancesEx).filter((p) => (p.semaine ?? 1) % 4 !== 0)));
+    setEnPlateau(plateau(parSeance(historiqueEx, seancesEx).filter((p) => !infoSemaine(p.semaine ?? 1, l?.charge.programme).decharge)));
     if (!prefill) return;
     // Préremplissage : la charge de ta série précédente (si tu l'as changée, on la garde), les reps à viser pour cette série.
     const miennes = seriesDeLigne(series, ligne);
@@ -85,7 +87,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const ligne = lignes.find((l) => l.id === ligneId);
   if (!seance || !ligne) return <main />;
 
-  const info = infoSemaine(seance.semaine);
+  const info = infoSemaine(seance.semaine, programme);
   const c = cible(ligne, info);
   const series = seriesDeLigne(toutes, ligne);
   const enSecondes = ligne.unite === 'secondes';

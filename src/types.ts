@@ -12,6 +12,16 @@ export interface Exercice {
   source: 'programme' | 'catalogue' | 'perso' | string;
 }
 
+/** Une semaine du planning d'un programme (importé, ou le planning par défaut de 12 semaines). */
+export interface SemainePlan {
+  bloc: number; // 0 = premier bloc
+  nomBloc: string;
+  decharge: boolean;
+  rirComposes: string;
+  rirIso: string;
+  objectif: string;
+}
+
 export interface Programme {
   id: string;
   nom: string;
@@ -20,6 +30,8 @@ export interface Programme {
   dateDebut: string; // AAAA-MM-JJ
   statut: 'en_cours' | 'termine';
   seedVersion?: number; // version du programme pré-chargé dont il vient
+  planning?: SemainePlan[]; // absent : planning par défaut (12 semaines, 3 blocs)
+  importe?: boolean; // programme importé depuis un fichier Excel
 }
 
 export interface SeanceModele {
@@ -40,8 +52,8 @@ export interface LigneModele {
   seanceModeleId: string;
   exerciceId: string;
   ordre: number;
-  /** Cibles des 3 blocs du programme : Fondations, Volume, Intensification. */
-  blocs: [BlocCible, BlocCible, BlocCible];
+  /** Cible de chaque bloc du programme (3 pour le programme par défaut : Fondations, Volume, Intensification). */
+  blocs: BlocCible[];
   unite: 'reps' | 'secondes';
   cote?: string; // « par jambe »
   reposSec: number;
@@ -93,6 +105,7 @@ export interface Reglages {
   chronoAuto: boolean;
   bip: boolean;
   rappelSauvegarde: boolean;
+  bienvenueVue?: boolean;
   reglagesVersion?: number;
   derniereSauvegarde?: string; // AAAA-MM-JJ
 }

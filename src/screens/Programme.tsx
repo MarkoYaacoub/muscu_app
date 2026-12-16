@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Feuille } from '../components/Feuille';
 import { Icone } from '../components/Icone';
 import { db } from '../db';
 import { changerSemaineActuelle, nouveauCycle } from '../edition';
 import { genererExcel } from '../exportExcel';
+import { appliquerImport, genererModele, lireFichierExcel, preparerImport } from '../importer';
+import type { ProgrammeImporte, Rapprochement } from '../importProgramme';
 import { useNav } from '../nav';
-import { infoSemaine, semaineCourante } from '../planning';
+import { infoSemaine, resumeBlocs, semaineCourante } from '../planning';
 import { chargerProgramme, type ProgrammeCharge } from '../repo';
 import { partagerFichier } from '../sauvegarde';
 import type { SeanceRealisee } from '../types';
@@ -14,7 +17,10 @@ export function Programme() {
   const [charge, setCharge] = useState<ProgrammeCharge>();
   const [realisees, setRealisees] = useState<SeanceRealisee[]>([]);
   const [message, setMessage] = useState('');
+  const [messageImport, setMessageImport] = useState('');
   const [cycle, setCycle] = useState<'' | 'choix'>('');
+  const [aImporter, setAImporter] = useState<{ p: ProgrammeImporte; r: Rapprochement[][] } | null>(null);
+  const [importEnCours, setImportEnCours] = useState(false);
 
   async function charger() {
     const c = await chargerProgramme();
@@ -27,7 +33,7 @@ export function Programme() {
 
   if (!charge) return <section />;
   const p = charge.programme;
-  const semaine = semaineCourante(p.dateDebut, new Date());
+  const semaine = semaineCourante(p.dateDebut, new Date(), p.nbSemaines);
   const faitesSemaine = (n: number) => realisees.filter((s) => s.semaine === n && s.statut === 'terminee').length;
   const total = realisees.filter((s) => s.statut === 'terminee').length;
 
@@ -40,6 +46,46 @@ export function Programme() {
       setMessage(r === 'annule' ? '' : `Fichier prêt : ${f.nom}`);
     } catch (e) {
       setMessage(`Export impossible : ${String(e)}`);
+    }
+  }
+
+  async function choisirFichier(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const fichier = input.files?.[0];
+    input.value = '';
+    if (!fichier) return;
+    setMessage('Lecture du fichier…');
+    try {
+      const p = await lireFichierExcel(fichier);
+      setAImporter({ p, r: await preparerImport(p) });
+      setMessage('');
+    } catch (err) {
+      setMessage(`Import impossible : ${(err as Error).message}`);
+    }
+  }
+
+  async function confirmerImport() {
+    if (!aImporter) return;
+    setImportEnCours(true);
+    try {
+      const nouveau = await appliquerImport(aImporter.p, aImporter.r);
+      setAImporter(null);
+      await charger();
+      setMessageImport(`« ${nouveau.nom} » est ton programme. Règle ci-dessous la semaine où tu en es si besoin.`);
+      window.scrollTo(0, 0);
+    } catch (err) {
+      setMessage(`Import impossible, rien n’a changé : ${String(err)}`);
+    } finally {
+      setImportEnCours(false);
+    }
+  }
+
+  async function telechargerModele() {
+    try {
+      const f = await genererModele(charge!);
+      await partagerFichier(f.blob, f.nom);
+    } catch (err) {
+      setMessage(`Modèle indisponible : ${(err as Error).message}`);
     }
   }
 
@@ -62,10 +108,12 @@ export function Programme() {
         <h1 class="titre petit">{p.nom}</h1>
       </div>
 
+      {messageImport && <div class="bandeau">{messageImport}</div>}
+
       <div class="carte sombre">
         <div class="entete">
           <div class="kicker light">Semaine actuelle</div>
-          <span class="badge neutre">{infoSemaine(semaine).nomBloc}</span>
+          <span class="badge neutre">{infoSemaine(semaine, p).nomBloc}</span>
         </div>
         <div class="semaine-actuelle">
           <button type="button" aria-label="Semaine précédente" onClick={() => semaineActuelle(semaine - 1)} disabled={semaine <= 1}><Icone nom="moins" taille={24} epaisseur={3} /></button>
@@ -76,24 +124,25 @@ export function Programme() {
       </div>
 
       <div class="carte">
-        <div class="kicker">Les 12 semaines</div>
+        <div class="kicker">Les {p.nbSemaines} semaines</div>
         <div class="grille-semaines">
           {Array.from({ length: p.nbSemaines }, (_, i) => {
             const n = i + 1;
-            const info = infoSemaine(n);
+            const info = infoSemaine(n, p);
             const nb = faitesSemaine(n);
             return (
               <div key={n} class={`case ${n === semaine ? 'actuelle' : ''} ${info.decharge ? 'decharge' : ''} ${n < semaine ? 'passee' : ''}`}>
                 <span>S{n}</span>
                 <span class="points" role="img" aria-label={`${nb} séance${nb > 1 ? "s" : ""} faite${nb > 1 ? "s" : ""}`}>
-                  {Array.from({ length: p.seancesParSemaine }, (_, k) => <i key={k} class={k < nb ? 'on' : ''} />)}
+                  {Array.from({ length: Math.min(7, charge.seances.length) }, (_, k) => <i key={k} class={k < nb ? 'on' : ''} />)}
                 </span>
               </div>
             );
           })}
         </div>
         <div class="legende-blocs">
-          <span>S1-4 Fondations</span><span>S5-8 Volume</span><span>S9-12 Intensification</span><span class="d">Décharge</span>
+          {resumeBlocs(p, p.nbSemaines).map((b) => <span key={b.semaines}>{b.semaines} {b.nom}</span>)}
+          {Array.from({ length: p.nbSemaines }, (_, i) => infoSemaine(i + 1, p)).some((x) => x.decharge) && <span class="d">Décharge</span>}
         </div>
       </div>
 
@@ -120,8 +169,18 @@ export function Programme() {
       </div>
 
       <div class="carte">
+        <div class="kicker">Importer un programme Excel</div>
+        <p>Un onglet par séance, avec les colonnes Exercice, Bloc 1 (ex. 3×8-12), Repos et Consignes, et un onglet Planning facultatif. Le modèle est ton programme actuel dans ce format : modifie-le, puis importe-le.</p>
+        <label class="btn lime fichier">
+          Choisir un fichier Excel
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={choisirFichier} />
+        </label>
+        <button type="button" class="btn fantome" onClick={telechargerModele}>Télécharger le modèle</button>
+      </div>
+
+      <div class="carte">
         <div class="kicker">Fin de programme</div>
-        <p>Démarre un nouveau cycle quand tu as fini les 12 semaines. Tes performances restent attachées à chaque exercice, d’un programme à l’autre.</p>
+        <p>Démarre un nouveau cycle quand tu as fini les {p.nbSemaines} semaines. Tes performances restent attachées à chaque exercice, d’un programme à l’autre.</p>
         {cycle === 'choix' ? (
           <>
             <button type="button" class="btn" onClick={() => demarrerCycle(true)}>Copier ce programme</button>
@@ -132,6 +191,54 @@ export function Programme() {
           <button type="button" class="btn fantome" onClick={() => setCycle('choix')}>Nouveau cycle</button>
         )}
       </div>
+      {aImporter && <ApercuImport {...aImporter} enCours={importEnCours} onConfirmer={confirmerImport} onClose={() => setAImporter(null)} />}
     </section>
+  );
+}
+
+function ApercuImport({ p, r, enCours, onConfirmer, onClose }: { p: ProgrammeImporte; r: Rapprochement[][]; enCours: boolean; onConfirmer: () => void; onClose: () => void }) {
+  const tous = r.flat();
+  const unique = new Map(tous.map((x) => [x.exercice.id, x]));
+  const compte = (statut: Rapprochement['statut']) => [...unique.values()].filter((x) => x.statut === statut).length;
+  const nbBlocs = Math.max(...p.planning.map((s) => s.bloc)) + 1;
+  return (
+    <Feuille titre="Importer ce programme ?" onClose={onClose}>
+      <div class="carte sombre">
+        <div class="kicker light">{p.nom}</div>
+        <div class="stats">
+          <div><strong>{p.planning.length}</strong><span>semaines</span></div>
+          <div><strong>{p.seances.length}</strong><span>séances / sem.</span></div>
+          <div><strong>{nbBlocs}</strong><span>bloc{nbBlocs > 1 ? 's' : ''}</span></div>
+        </div>
+        {!p.planningFourni && <p>Pas d’onglet Planning : 4 semaines par bloc, la 4e en décharge.</p>}
+      </div>
+      <div class="carte">
+        <div class="kicker">Séances</div>
+        <ul class="series">
+          {p.seances.map((s) => (
+            <li key={s.nom}>
+              <span><strong>{s.nom}</strong> · {s.lignes.length} exercices<br /><small class="gris">{s.lignes.slice(0, 3).map((l) => l.nom).join(', ')}{s.lignes.length > 3 ? '…' : ''}</small></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="carte">
+        <div class="kicker">Exercices</div>
+        <div class="lignes">
+          <div class="ligne"><span>Déjà dans l’app, historique repris</span><span>{compte('connu')}</span></div>
+          <div class="ligne"><span>Reconnus : démo et muscles</span><span>{compte('catalogue')}</span></div>
+          <div class="ligne"><span>Nouveaux, sans démo</span><span>{compte('nouveau')}</span></div>
+        </div>
+      </div>
+      {p.avertissements.length > 0 && (
+        <div class="carte avertissement">
+          <div class="kicker">À vérifier</div>
+          <ul class="avertissements">{p.avertissements.map((a) => <li key={a}>{a}</li>)}</ul>
+        </div>
+      )}
+      <p class="aide">Ton programme actuel est archivé et ton historique reste. Tu commences en semaine 1 : règle la semaine où tu en es ensuite.</p>
+      <button type="button" class="btn lime" disabled={enCours} onClick={onConfirmer}>{enCours ? 'Import…' : 'Importer et remplacer'}</button>
+      <button type="button" class="btn fantome" onClick={onClose}>Annuler</button>
+    </Feuille>
   );
 }

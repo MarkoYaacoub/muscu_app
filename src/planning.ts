@@ -1,11 +1,13 @@
 // Planning des 12 semaines (3 blocs de 4 semaines, décharge en S4, S8 et S12). Fonctions pures.
-import type { BlocCible, LigneModele } from './types';
+import type { BlocCible, LigneModele, Programme, SemainePlan } from './types';
 
 export const NB_SEMAINES = 12;
 
+type AvecPlanning = Pick<Programme, 'planning' | 'nbSemaines'> | undefined;
+
 export interface InfoSemaine {
   semaine: number;
-  bloc: 0 | 1 | 2;
+  bloc: number;
   nomBloc: string;
   decharge: boolean;
   rirComposes: string;
@@ -31,16 +33,44 @@ const SEMAINES: [string, string, string][] = [
   ['4', '4', 'Bilan : photos, tour de taille, poids moyen'],
 ];
 
-export function infoSemaine(semaine: number): InfoSemaine {
+/** La semaine n du programme : son planning s'il en a un (programme importé), sinon le planning par défaut. */
+export function infoSemaine(semaine: number, programme?: AvecPlanning): InfoSemaine {
+  const plan = programme?.planning;
+  if (plan && plan.length > 0) {
+    const s = Math.min(plan.length, Math.max(1, Math.round(semaine)));
+    return { semaine: s, ...plan[s - 1]! };
+  }
   const s = Math.min(NB_SEMAINES, Math.max(1, Math.round(semaine)));
-  const bloc = Math.floor((s - 1) / 4) as 0 | 1 | 2;
+  const bloc = Math.floor((s - 1) / 4);
   const [rirComposes, rirIso, objectif] = SEMAINES[s - 1]!;
-  return { semaine: s, bloc, nomBloc: NOMS_BLOCS[bloc], decharge: s % 4 === 0, rirComposes, rirIso, objectif };
+  return { semaine: s, bloc, nomBloc: NOMS_BLOCS[bloc]!, decharge: s % 4 === 0, rirComposes, rirIso, objectif };
+}
+
+/** Planning de repli quand un fichier importé n'en donne pas : 4 semaines par bloc, la 4e en décharge. */
+export function planningParDefaut(nbBlocs: number): SemainePlan[] {
+  const rir: [string, string, string][] = [['3', '2', 'Caler les charges et la technique'], ['2', '1-2', '+1 rep ou un cran de charge'], ['1-2', '0-1 (dernière série)', 'Vise le haut des fourchettes'], ['4', '4', 'Décharge : moitié des séries, charges -10 %']];
+  return Array.from({ length: Math.max(1, nbBlocs) * 4 }, (_, i) => {
+    const bloc = Math.floor(i / 4);
+    const [rirComposes, rirIso, objectif] = rir[i % 4]!;
+    return { bloc, nomBloc: `Bloc ${bloc + 1}`, decharge: i % 4 === 3, rirComposes, rirIso, objectif };
+  });
+}
+
+/** Libellés courts des blocs : « S1-4 Fondations ». */
+export function resumeBlocs(programme: AvecPlanning, nbSemaines: number): { semaines: string; nom: string }[] {
+  const res: { bloc: number; de: number; a: number; nom: string }[] = [];
+  for (let s = 1; s <= nbSemaines; s++) {
+    const info = infoSemaine(s, programme);
+    const dernier = res.at(-1);
+    if (dernier && dernier.bloc === info.bloc) dernier.a = s;
+    else res.push({ bloc: info.bloc, de: s, a: s, nom: info.nomBloc });
+  }
+  return res.map((r) => ({ semaines: r.de === r.a ? `S${r.de}` : `S${r.de}-${r.a}`, nom: r.nom }));
 }
 
 /** Séries et reps à viser : la décharge garde environ la moitié des séries. */
 export function cible(ligne: LigneModele, info: InfoSemaine): BlocCible {
-  const base = ligne.blocs[info.bloc];
+  const base = ligne.blocs[Math.min(info.bloc, ligne.blocs.length - 1)]!;
   return info.decharge ? { ...base, series: Math.max(1, Math.round(base.series / 2)) } : base;
 }
 
@@ -69,10 +99,10 @@ export function lundiDe(d: Date): string {
 }
 
 /** Numéro de semaine du programme (1 à 12) pour une date donnée. */
-export function semaineCourante(dateDebut: string, aujourdhui: Date): number {
+export function semaineCourante(dateDebut: string, aujourdhui: Date, nbSemaines = NB_SEMAINES): number {
   const [a, m, j] = dateDebut.split('-').map(Number) as [number, number, number];
   const debut = Date.UTC(a, m - 1, j);
   const jour = Date.UTC(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate());
   const semaine = Math.floor((jour - debut) / (7 * 86_400_000)) + 1;
-  return Math.min(NB_SEMAINES, Math.max(1, semaine));
+  return Math.min(nbSemaines, Math.max(1, semaine));
 }

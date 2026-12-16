@@ -32,13 +32,17 @@ export async function ajouterLigne(seanceModeleId: string, exercice: Exercice, r
   await enregistrerExercice(exercice, base);
   const lignes = await base.lignesModeles.where('seanceModeleId').equals(seanceModeleId).toArray();
   const bloc = { series: 3, repsMin: 8, repsMax: 12 };
+  // Autant de blocs que les autres exercices de la séance, ou que le planning du programme.
+  const modele = await base.seancesModeles.get(seanceModeleId);
+  const programme = modele ? await base.programmes.get(modele.programmeId) : undefined;
+  const nbBlocs = lignes[0]?.blocs.length ?? (programme?.planning ? Math.max(...programme.planning.map((p) => p.bloc)) + 1 : 3);
   const id = `lm-${nouvelId()}`;
   await base.lignesModeles.add({
     id,
     seanceModeleId,
     exerciceId: exercice.id,
     ordre: Math.max(0, ...lignes.map((l) => l.ordre)) + 1,
-    blocs: [bloc, { ...bloc }, { ...bloc }],
+    blocs: Array.from({ length: nbBlocs }, () => ({ ...bloc })),
     unite: 'reps',
     reposSec,
     reposLabel: libelleRepos(reposSec),

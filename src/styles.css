@@ -330,3 +330,11 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 /* Pastille de repos : contenu centré verticalement */
 .pastille { align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; line-height: 1; }
 .pastille .kicker, .pastille strong { line-height: 1; display: block; }
+
+/* Import */
+.carte.bienvenue { background: var(--lime); }
+.carte.bienvenue p { color: var(--ink); }
+.gris { color: var(--muted); font-size: 12px; }
+.avertissements { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.feuille-corps .carte { margin-top: 12px; }
+.feuille-corps .carte .series li { min-height: 52px; padding: 6px 0; }

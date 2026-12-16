@@ -119,7 +119,7 @@ export function construireProgramme(aujourdhui: Date) {
         seanceModeleId,
         exerciceId,
         ordre: i + 1,
-        blocs: d.blocs.map(parseBloc) as LigneModele['blocs'],
+        blocs: d.blocs.map(parseBloc),
         unite: d.unite ?? 'reps',
         cote: d.cote,
         reposSec: parseRepos(d.repos),
@@ -155,7 +155,7 @@ export async function ensureSeed(base: MuscuDB = db, aujourdhui = new Date()): P
  * L'historique (séances, séries) n'est pas touché ; une ligne dont l'exercice ne change pas garde son identifiant.
  */
 export async function migrerProgramme(base: MuscuDB = db): Promise<boolean> {
-  const aMettreAJour = (await base.programmes.toArray()).filter((p) => p.statut === 'en_cours' && (p.seedVersion ?? 1) < SEED_VERSION);
+  const aMettreAJour = (await base.programmes.toArray()).filter((p) => p.statut === 'en_cours' && !p.importe && (p.seedVersion ?? 1) < SEED_VERSION);
   if (aMettreAJour.length === 0) return false;
   const nouveau = construireProgramme(new Date());
   await base.transaction('rw', [base.programmes, base.seancesModeles, base.lignesModeles, base.exercices, base.remplacements], async () => {

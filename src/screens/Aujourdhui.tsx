@@ -6,7 +6,7 @@ import { infoSemaine, semaineCourante } from '../planning';
 import { chargerProgramme, demarrerSeance, seancesDeSemaine, type ProgrammeCharge } from '../repo';
 import { ensureSeed } from '../seed';
 import type { Reglages, SeanceRealisee } from '../types';
-import { db, lireReglages } from '../db';
+import { db, ecrireReglages, lireReglages } from '../db';
 
 export type StatutSeance = 'a_faire' | 'en_cours' | 'faite' | 'sautee';
 
@@ -31,8 +31,9 @@ export function Aujourdhui() {
   const [faites, setFaites] = useState<SeanceRealisee[]>([]);
   const [reglages, setReglages] = useState<Reglages>();
   const [nbTerminees, setNbTerminees] = useState(0);
+  const [nbSeances, setNbSeances] = useState(-1);
   const [erreur, setErreur] = useState('');
-  const semaine = charge ? semaineCourante(charge.programme.dateDebut, new Date()) : 1;
+  const semaine = charge ? semaineCourante(charge.programme.dateDebut, new Date(), charge.programme.nbSemaines) : 1;
 
   useEffect(() => {
     void (async () => {
@@ -42,8 +43,10 @@ export function Aujourdhui() {
         const c = (await chargerProgramme()) ?? null;
         setCharge(c);
         setReglages(await lireReglages());
-        setNbTerminees((await db.seancesRealisees.toArray()).filter((s) => s.statut === 'terminee').length);
-        if (c) setFaites(await seancesDeSemaine(c.programme.id, semaineCourante(c.programme.dateDebut, new Date())));
+        const toutes = await db.seancesRealisees.toArray();
+        setNbTerminees(toutes.filter((s) => s.statut === 'terminee').length);
+        setNbSeances(toutes.length);
+        if (c) setFaites(await seancesDeSemaine(c.programme.id, semaineCourante(c.programme.dateDebut, new Date(), c.programme.nbSemaines)));
       } catch (e) {
         setErreur(String(e));
       }
@@ -54,7 +57,7 @@ export function Aujourdhui() {
   if (erreur) return <div class="carte"><div class="kicker">Erreur</div><p>{erreur}</p></div>;
   if (!charge) return <div class="pad"><div class="kicker">{jour}</div><h1 class="titre">Muscu</h1></div>;
 
-  const info = infoSemaine(semaine);
+  const info = infoSemaine(semaine, charge.programme);
   const enCours = charge.seances.find((s) => statutDe(faites, s.modele.id) === 'en_cours');
   const prochaine = enCours ?? charge.seances.find((s) => statutDe(faites, s.modele.id) === 'a_faire');
   const jours = joursDepuis(reglages?.derniereSauvegarde);
@@ -95,6 +98,16 @@ export function Aujourdhui() {
           </>
         )}
       </div>
+
+      {nbSeances === 0 && reglages && !reglages.bienvenueVue && !charge.programme.importe && (
+        <div class="carte bienvenue">
+          <div class="kicker">Bienvenue</div>
+          <h2>Ton programme</h2>
+          <p>L’app démarre avec un programme Upper/Lower de 12 semaines, 4 séances par semaine. Tu as ton propre programme en Excel ? Importe-le.</p>
+          <button type="button" class="btn" onClick={async () => { setReglages(await ecrireReglages({ bienvenueVue: true })); nav.onglet('programme'); }}>Importer mon programme</button>
+          <button type="button" class="btn fantome" onClick={async () => setReglages(await ecrireReglages({ bienvenueVue: true }))}>Garder celui-ci</button>
+        </div>
+      )}
 
       {rappel && (
         <button type="button" class="carte avertissement bloc" onClick={() => nav.onglet('reglages')}>

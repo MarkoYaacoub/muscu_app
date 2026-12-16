@@ -10,13 +10,13 @@ export function Apercu({ modeleId }: { modeleId: string }) {
   const nav = useNav();
   const [charge, setCharge] = useState<ProgrammeCharge>();
   const [faites, setFaites] = useState<SeanceRealisee[]>([]);
-  const semaine = charge ? semaineCourante(charge.programme.dateDebut, new Date()) : 1;
+  const semaine = charge ? semaineCourante(charge.programme.dateDebut, new Date(), charge.programme.nbSemaines) : 1;
 
   async function charger() {
     const c = await chargerProgramme();
     if (!c) return;
     setCharge(c);
-    setFaites(await seancesDeSemaine(c.programme.id, semaineCourante(c.programme.dateDebut, new Date())));
+    setFaites(await seancesDeSemaine(c.programme.id, semaineCourante(c.programme.dateDebut, new Date(), c.programme.nbSemaines)));
   }
   useEffect(() => {
     void charger();
@@ -24,7 +24,7 @@ export function Apercu({ modeleId }: { modeleId: string }) {
 
   const bloc = charge?.seances.find((s) => s.modele.id === modeleId);
   if (!charge || !bloc) return <main />;
-  const info = infoSemaine(semaine);
+  const info = infoSemaine(semaine, charge.programme);
   const statut = statutDe(faites, modeleId);
 
   async function lancer() {

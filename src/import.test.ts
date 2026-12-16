@@ -1,0 +1,149 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { enrichirExercices } from './catalogue';
+import { MuscuDB } from './db';
+import { appliquerImport, feuillesModele } from './importer';
+import { devinerMuscle, lireBloc, lireClasseur, lireRepos, rapprocher, separerNom, type Feuille } from './importProgramme';
+import { cible, infoSemaine } from './planning';
+import { ajouterSerie, chargerProgramme, demarrerSeance } from './repo';
+import { ensureSeed, migrerProgramme } from './seed';
+
+describe('lecture des cellules', () => {
+  it('lit séries × reps sous plusieurs formes', () => {
+    expect(lireBloc('3×8-12')?.bloc).toEqual({ series: 3, repsMin: 8, repsMax: 12 });
+    expect(lireBloc('4x10')?.bloc).toEqual({ series: 4, repsMin: 10, repsMax: 10 });
+    expect(lireBloc('4 x 8 à 12')?.bloc).toEqual({ series: 4, repsMin: 8, repsMax: 12 });
+    expect(lireBloc('3×30-45 s')).toMatchObject({ secondes: true });
+    expect(lireBloc('3×8-12 par jambe')?.cote).toBe('par jambe');
+    expect(lireBloc('3×10-15 + 1 série myo-reps')?.bloc.series).toBe(3);
+    expect(lireBloc('—')).toBeUndefined();
+  });
+
+  it('lit le repos en minutes ou en secondes', () => {
+    expect(lireRepos('2-3 min').sec).toBe(150);
+    expect(lireRepos('90 s').sec).toBe(90);
+    expect(lireRepos(2).sec).toBe(120);
+    expect(lireRepos(75).sec).toBe(75);
+    expect(lireRepos('').sec).toBe(90);
+  });
+
+  it('sépare le nom de ses précisions et devine le muscle', () => {
+    expect(separerNom('Curl marteau à la corde (poulie basse) ou aux haltères')).toEqual({ nom: 'Curl marteau à la corde', detail: 'Poulie basse ou aux haltères' });
+    expect(separerNom('Leg extension')).toEqual({ nom: 'Leg extension' });
+    expect(devinerMuscle('Leg extension')).toBe('Quadriceps');
+    expect(devinerMuscle('Extension triceps à la poulie')).toBe('Triceps');
+    expect(devinerMuscle('Pushdown prise inversée ou extension unilatérale')).toBe('Triceps');
+    expect(devinerMuscle('Soulevé de terre roumain')).toBe('Ischios');
+  });
+});
+
+const classeur = (avecPlanning: boolean): Feuille[] => [
+  { sheet: 'Notes', data: [['Mon programme'], ['Bon courage']] },
+  ...(avecPlanning
+    ? [
+        {
+          sheet: 'Planning',
+          data: [
+            ['Planning'],
+            ['Semaine', 'Bloc', 'Type', 'RIR composés', 'RIR isolations', 'Objectif'],
+            ['S1', 'Bloc 1 — Base', 'Progression', 3, 2, 'Technique'],
+            ['S2', 'Bloc 1 — Base', 'Progression', 2, 1, ''],
+            ['S3', 'Bloc 1 — Base', 'Décharge', 4, 4, ''],
+            ['S4', 'Bloc 2 — Force', 'Progression', 2, 1, ''],
+            ['S5', 'Bloc 2 — Force', 'Progression', 1, 0, ''],
+            ['S6', 'Bloc 2 — Force', 'Décharge', 4, 4, ''],
+          ],
+        },
+      ]
+    : []),
+  {
+    sheet: 'J1 Push',
+    data: [
+      ['Jour 1 — Push'],
+      ['Exercice', 'Bloc 1', 'Bloc 2', 'Repos', 'Consignes'],
+      ['Développé couché barre', '4×6-8', '5×4-6', '3 min', ''],
+      ['Élévations latérales haltères', '3×12-15', '', '1 min', 'Superset avec le pushdown.'],
+      ['Pushdown corde', '3×10-12', '3×10-12', '1 min', ''],
+      ['Ligne sans schéma', 'à voir', '', '', ''],
+    ],
+  },
+  {
+    sheet: 'J2 Pull',
+    data: [
+      ['Exercice', 'Séries', 'Repos', 'Muscle', 'Superset'],
+      ['Tractions lestées', '4×6-10', '2 min', 'Dos', ''],
+      ['Curl haltères', '3×10', '90 s', 'Biceps', 'A'],
+      ['Face pull', '3×15', '60 s', '', 'A'],
+    ],
+  },
+];
+
+describe('lecture d’un classeur', () => {
+  it('lit le planning, les séances, les blocs et les supersets', () => {
+    const p = lireClasseur(classeur(true), 'Mon_programme_PPL.xlsx');
+    expect(p.nom).toBe('Mon programme PPL');
+    expect(p.planningFourni).toBe(true);
+    expect(p.planning).toHaveLength(6);
+    expect(p.planning.map((s) => `${s.bloc}${s.decharge ? 'D' : ''}`)).toEqual(['0', '0', '0D', '1', '1', '1D']);
+    expect(p.planning[3]!.nomBloc).toBe('Force');
+    expect(p.seances.map((s) => s.nom)).toEqual(['Push', 'Pull']);
+    const push = p.seances[0]!;
+    expect(push.lignes).toHaveLength(3);
+    expect(push.lignes[0]!.blocs).toEqual([{ series: 4, repsMin: 6, repsMax: 8 }, { series: 5, repsMin: 4, repsMax: 6 }]);
+    expect(push.lignes[1]!.blocs).toHaveLength(2); // le bloc vide reprend le précédent
+    expect(push.lignes[1]!.superset).toBe('A');
+    expect(push.lignes[2]!.superset).toBe('A');
+    expect(p.seances[1]!.lignes.map((l) => l.superset ?? '-')).toEqual(['-', 'A', 'A']);
+    expect(p.seances[1]!.lignes[0]!.muscle).toBe('Dos');
+    expect(p.avertissements.join(' ')).toContain('Ligne sans schéma');
+  });
+
+  it('crée un planning par défaut sans onglet Planning, et refuse un fichier sans séance', () => {
+    const p = lireClasseur(classeur(false), 'x.xlsx');
+    expect(p.planningFourni).toBe(false);
+    expect(p.planning).toHaveLength(8); // 2 blocs × 4 semaines
+    expect(p.planning[3]!.decharge).toBe(true);
+    expect(() => lireClasseur([{ sheet: 'Notes', data: [['rien']] }], 'x.xlsx')).toThrow(/Aucune séance/);
+  });
+});
+
+describe('import dans l’app', () => {
+  it('relit le modèle téléchargé à l’identique (aller-retour)', async () => {
+    const base = new MuscuDB(`t-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    await enrichirExercices(base);
+    const charge = (await chargerProgramme(base))!;
+    const p = lireClasseur(feuillesModele(charge), 'modele.xlsx');
+    expect(p.avertissements).toEqual([]);
+    expect(p.planning).toHaveLength(12);
+    expect(p.seances.map((s) => s.lignes.length)).toEqual(charge.seances.map((s) => s.lignes.length));
+    expect(p.seances[0]!.lignes.map((l) => l.superset ?? '-')).toEqual(charge.seances[0]!.lignes.map((l) => l.superset ?? '-'));
+    expect(p.seances[3]!.lignes.at(-1)!.unite).toBe('secondes');
+    const r = rapprocher(p, await base.exercices.toArray(), []);
+    expect(r.flat().every((x) => x.statut === 'connu')).toBe(true);
+  });
+
+  it('remplace le programme en gardant l’historique, et suit le planning importé', async () => {
+    const base = new MuscuDB(`t-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    const s = await demarrerSeance('prog-1', 'sm-lower-a', 1, base);
+    await ajouterSerie({ seanceId: s.id, exerciceId: 'ex-squat-barre', numero: 1, charge: 90, reps: 8, rpe: 8 }, base);
+
+    const p = lireClasseur(classeur(true), 'PPL.xlsx');
+    const nouveau = await appliquerImport(p, rapprocher(p, await base.exercices.toArray(), []), base, new Date(2026, 11, 16));
+    const c = (await chargerProgramme(base))!;
+    expect(c.programme.id).toBe(nouveau.id);
+    expect(c.programme.nbSemaines).toBe(6);
+    expect(c.seances.map((x) => x.modele.nom)).toEqual(['Push', 'Pull']);
+    expect((await base.programmes.get('prog-1'))!.statut).toBe('termine');
+    expect(await base.seriesRealisees.count()).toBe(1);
+    // Semaine 4 = bloc 2 : 5×4-6 pour le développé couché ; semaine 3 = décharge.
+    const dc = c.seances[0]!.lignes[0]!;
+    expect(cible(dc, infoSemaine(4, c.programme))).toEqual({ series: 5, repsMin: 4, repsMax: 6 });
+    expect(infoSemaine(3, c.programme).decharge).toBe(true);
+    // Une mise à jour du programme pré-chargé ne touche jamais un programme importé.
+    expect(await migrerProgramme(base)).toBe(false);
+  });
+});

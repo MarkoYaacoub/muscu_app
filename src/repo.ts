@@ -1,6 +1,6 @@
 // Accès aux données. Les séries sont rangées sous l'exercice réellement fait (US16).
 import { db, type MuscuDB } from './db';
-import { dateIso } from './planning';
+import { dateIso, infoSemaine } from './planning';
 import type { Exercice, LigneModele, Programme, Remplacement, SeanceModele, SeanceRealisee, SerieRealisee } from './types';
 
 export interface LigneAvecExercice extends LigneModele {
@@ -177,8 +177,13 @@ export async function dernieresSeries(exerciceId: string, seanceCouranteId: stri
 export async function referenceExercice(exerciceId: string, seanceCouranteId: string, base: MuscuDB = db): Promise<SerieRealisee[]> {
   const toutes = (await seriesExercice(exerciceId, base)).filter((s) => s.seanceRealiseeId !== seanceCouranteId);
   const seances = new Map((await base.seancesRealisees.bulkGet([...new Set(toutes.map((s) => s.seanceRealiseeId))])).flatMap((x) => (x ? [[x.id, x] as const] : [])));
+  const programmes = new Map((await base.programmes.toArray()).map((p) => [p.id, p]));
+  const enDecharge = (id: string) => {
+    const s = seances.get(id);
+    return s ? infoSemaine(s.semaine, programmes.get(s.programmeId)).decharge : false;
+  };
   const ordre = [...new Set([...toutes].sort((a, b) => b.horodatage - a.horodatage).map((s) => s.seanceRealiseeId))];
-  const choisie = ordre.find((id) => (seances.get(id)?.semaine ?? 1) % 4 !== 0) ?? ordre[0];
+  const choisie = ordre.find((id) => !enDecharge(id)) ?? ordre[0];
   return toutes.filter((s) => s.seanceRealiseeId === choisie).sort((a, b) => a.numero - b.numero);
 }
 

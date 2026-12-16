@@ -83,19 +83,20 @@ export function Editeur({ modeleId }: { modeleId: string }) {
 }
 
 function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: () => void }) {
-  const [blocs, setBlocs] = useState<LigneModele['blocs']>(ligne.blocs.map((b) => ({ ...b })) as LigneModele['blocs']);
+  const [blocs, setBlocs] = useState<LigneModele['blocs']>(ligne.blocs.map((b) => ({ ...b })));
   const [repos, setRepos] = useState(ligne.reposSec);
   const [superset, setSuperset] = useState<string>(ligne.superset ?? '');
   const [consigne, setConsigne] = useState(ligne.consigne);
   const [choix, setChoix] = useState(false);
-  const [blocActif, setBlocActif] = useState<0 | 1 | 2>(0);
+  const [blocActif, setBlocActif] = useState(0);
 
   const majBloc = (champ: keyof BlocCible, v: number) =>
     setBlocs((anciens) => {
-      const suivant = anciens.map((b) => ({ ...b })) as LigneModele['blocs'];
-      suivant[blocActif][champ] = v;
-      if (champ === 'repsMin' && suivant[blocActif].repsMax < v) suivant[blocActif].repsMax = v;
-      if (champ === 'repsMax' && suivant[blocActif].repsMin > v) suivant[blocActif].repsMin = v;
+      const suivant = anciens.map((b) => ({ ...b }));
+      const b = suivant[blocActif]!;
+      b[champ] = v;
+      if (champ === 'repsMin' && b.repsMax < v) b.repsMax = v;
+      if (champ === 'repsMax' && b.repsMin > v) b.repsMin = v;
       return suivant;
     });
 
@@ -119,16 +120,16 @@ function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: (
     );
   }
 
-  const b = blocs[blocActif];
+  const b = blocs[blocActif]!;
   return (
     <Feuille titre={ligne.exercice.nom} onClose={onClose}>
       <button type="button" class="btn fantome" onClick={() => setChoix(true)}>Changer l’exercice</button>
-      <div class="segment" role="tablist">
-        {(['Bloc 1', 'Bloc 2', 'Bloc 3'] as const).map((nom, i) => (
-          <button key={nom} type="button" role="tab" aria-selected={blocActif === i} class={blocActif === i ? 'on' : ''} onClick={() => setBlocActif(i as 0 | 1 | 2)}>{nom}</button>
+      {blocs.length > 1 && <div class="segment" role="tablist">
+        {blocs.map((_, i) => (
+          <button key={i} type="button" role="tab" aria-selected={blocActif === i} class={blocActif === i ? 'on' : ''} onClick={() => setBlocActif(i)}>Bloc {i + 1}</button>
         ))}
-      </div>
-      <p class="aide">Bloc 1 = S1-S4, bloc 2 = S5-S8, bloc 3 = S9-S12. Les semaines de décharge gardent la moitié des séries.</p>
+      </div>}
+      {blocs.length > 1 && <p class="aide">Chaque bloc correspond à une période du programme (voir l’onglet Programme). Les semaines de décharge gardent la moitié des séries.</p>}
       <Stepper compact label="Séries" valeur={b.series} pas={1} min={1} max={10} onChange={(v) => majBloc('series', v)} />
       <Stepper compact label={ligne.unite === 'secondes' ? 'Durée mini' : 'Reps mini'} unite={ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMin} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMin', v)} />
       <Stepper compact label={ligne.unite === 'secondes' ? 'Durée maxi' : 'Reps maxi'} unite={ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMax} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMax', v)} />

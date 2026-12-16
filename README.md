@@ -14,6 +14,13 @@ npm run build    # vérification des types + build de production dans dist/
 
 Chaque push sur `main` lance les tests, le build et la publication sur GitHub Pages (`.github/workflows/deploy.yml`).
 
+## Importer un programme
+
+Onglet Programme > Importer un programme Excel. Format (celui du modèle téléchargeable depuis l'app) :
+un onglet par séance avec une ligne d'en-tête « Exercice | Bloc 1 | Bloc 2… | Repos | Consignes »
+(+ « Muscle » et « Superset » facultatifs), et un onglet « Planning » facultatif
+(« Semaine | Bloc | Type | RIR composés | RIR isolations | Objectif »). Code : `src/importProgramme.ts`, `src/importer.ts`.
+
 ## Organisation
 
 - `src/screens` : les écrans (accueil, séance, fiche exercice, progression, programme, réglages).
