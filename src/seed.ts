@@ -15,9 +15,9 @@ export function slug(texte: string): string {
 
 /** « 3×8-12 par jambe » → 3 séries de 8 à 12. */
 export function parseBloc(texte: string): BlocCible {
-  const m = /^(\d+)×(\d+)-(\d+)/.exec(texte);
+  const m = /^(\d+)×(\d+)(?:-(\d+))?/.exec(texte);
   if (!m) throw new Error(`Bloc illisible : ${texte}`);
-  return { series: Number(m[1]), repsMin: Number(m[2]), repsMax: Number(m[3]) };
+  return { series: Number(m[1]), repsMin: Number(m[2]), repsMax: Number(m[3] ?? m[2]) };
 }
 
 /** « 2-3 min » → 150 s (moyenne, arrondie à 5 s). */
@@ -35,8 +35,9 @@ interface Def {
   repos: string;
   consigne: string;
   superset?: string;
-  unite?: 'secondes';
+  unite?: 'secondes' | 'cardio';
   cote?: string;
+  options?: string[];
 }
 
 const UPPER_A: Def[] = [
@@ -49,6 +50,7 @@ const UPPER_A: Def[] = [
   { nom: 'Extension triceps poulie haute', muscle: 'Triceps', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', superset: 'B', consigne: 'Au-dessus de la tête, à la corde. Coudes pointant vers le haut, étirement complet derrière la tête. Alternative : barre au front à la poulie.' },
   { nom: 'Curl marteau corde ou haltères', muscle: 'Biceps', blocs: ['3×8-12', '3×8-12', '3×8-12'], repos: '1,5 min', superset: 'C', consigne: 'Corde à la poulie basse, ou haltères. Cible le brachial et le long supinateur (épaisseur du bras). Superset avec le pushdown.' },
   { nom: 'Pushdown triceps corde ou barre V', muscle: 'Triceps', blocs: ['3×10-15', '3×10-15', '3×10-15'], repos: '1,5 min', superset: 'C', consigne: 'Poulie haute. Coudes collés, écarte la corde en bas. Cible les chefs latéral et médial. Superset avec le curl marteau.' },
+  { nom: 'Cardio facile', muscle: 'Cardio', blocs: ['1×15', '1×15', '1×15'], repos: '-', unite: 'cardio', options: ['Marche inclinée', 'Vélo', 'Elliptique'], consigne: 'Zone 2 : tu peux encore parler. À la fin de la séance. Si la séance dépasse 1h30, fais-le un jour de repos.' },
 ];
 
 const LOWER_A: Def[] = [
@@ -85,6 +87,8 @@ const LOWER_B: Def[] = [
   { nom: 'Fentes bulgares', muscle: 'Quadriceps', blocs: ['3×8-12', '3×8-12', '3×8-10'], repos: '1,5 min', cote: 'par jambe', consigne: 'Smith ou haltères. Buste légèrement penché : plus de fessiers ; droit : plus de quadriceps. Descente 2 s.' },
   { nom: 'Mollets assis', muscle: 'Mollets', blocs: ['3×10-15', '4×10-15', '4×10-15'], repos: '1,5 min', consigne: 'Cible le soléaire. Pause 1-2 s en bas.' },
   { nom: 'Abdos : gainage lesté ou ab wheel', muscle: 'Abdos', blocs: ['3×30-45', '3×30-45', '3×30-45'], repos: '1 min', unite: 'secondes', consigne: 'Bassin en rétroversion, ne creuse pas le dos. Les reps sont des secondes : note la durée tenue.' },
+  { nom: 'Pallof press à la poulie', muscle: 'Abdos', blocs: ['3×10-12', '3×10-12', '3×10-12'], repos: '1 min', cote: 'par côté', consigne: 'Obliques. Résiste à la rotation : poulie à hauteur de poitrine, bras tendus, pause 1 s. Alternative : crunch oblique à la poulie.' },
+  { nom: 'Cardio facile', muscle: 'Cardio', blocs: ['1×15', '1×15', '1×15'], repos: '-', unite: 'cardio', options: ['Vélo', 'Elliptique', 'Marche inclinée'], consigne: 'Zone 2 : tu peux encore parler. À la fin de la séance, sans forcer sur les jambes.' },
 ];
 
 const SEANCES: { id: string; nom: string; jour: number; defs: Def[] }[] = [
@@ -113,7 +117,7 @@ export function construireProgramme(aujourdhui: Date) {
     seances.push({ id: seanceModeleId, programmeId: programme.id, jour: s.jour, nom: s.nom });
     s.defs.forEach((d, i) => {
       const exerciceId = `ex-${slug(d.nom)}`;
-      exercices.push({ id: exerciceId, nom: d.nom, muscleCible: d.muscle, musclesSecondaires: [], materiel: '', etapes: [], source: 'programme' });
+      if (!exercices.some((e) => e.id === exerciceId)) exercices.push({ id: exerciceId, nom: d.nom, muscleCible: d.muscle, musclesSecondaires: [], materiel: d.unite === 'cardio' ? 'Machine cardio' : '', etapes: [], source: 'programme' });
       lignes.push({
         id: `lm-${s.id}-${i + 1}`,
         seanceModeleId,
@@ -122,8 +126,9 @@ export function construireProgramme(aujourdhui: Date) {
         blocs: d.blocs.map(parseBloc),
         unite: d.unite ?? 'reps',
         cote: d.cote,
-        reposSec: parseRepos(d.repos),
-        reposLabel: d.repos,
+        options: d.options,
+        reposSec: d.unite === 'cardio' ? 0 : parseRepos(d.repos),
+        reposLabel: d.unite === 'cardio' ? '—' : d.repos,
         consigne: d.consigne,
         superset: d.superset,
       });
@@ -132,8 +137,8 @@ export function construireProgramme(aujourdhui: Date) {
   return { programme, exercices, seances, lignes };
 }
 
-/** Version du programme pré-chargé. 2 : programme retravaillé (toutes les portions des bras, épaules, trapèzes). */
-export const SEED_VERSION = 2;
+/** Version du programme pré-chargé. 2 : programme retravaillé (toutes les portions des bras, épaules, trapèzes). 3 : cardio et Pallof press. */
+export const SEED_VERSION = 3;
 
 /** Pré-charge le programme au premier lancement, ou met à jour le programme en cours s'il vient d'une version plus ancienne. */
 export async function ensureSeed(base: MuscuDB = db, aujourdhui = new Date()): Promise<void> {

@@ -66,6 +66,7 @@ export async function appliquerImport(p: ProgrammeImporte, r: Rapprochement[][],
           blocs: x.ligne.blocs,
           unite: x.ligne.unite,
           cote: x.ligne.cote,
+          options: x.ligne.options,
           reposSec: x.ligne.reposSec,
           reposLabel: x.ligne.reposLabel,
           consigne: [x.ligne.detail && `${x.ligne.detail.replace(/\.$/, '')}.`, x.ligne.consigne].filter(Boolean).join(' '),
@@ -84,7 +85,7 @@ const MODE_EMPLOI = [
   [''],
   ['1. Un onglet par séance (son nom devient le nom de la séance, ex. « S1 Upper A » → « Upper A »).'],
   ['2. Dans chaque onglet, une ligne d’en-tête qui commence par « Exercice », puis une colonne par bloc (« Bloc 1 », « Bloc 2 »…), « Repos » et « Consignes ».'],
-  ['3. Une case de bloc s’écrit séries × reps : 3×8-12, 4×10, 3×30-45 s, 3×8-12 par jambe.'],
+  ['3. Une case de bloc s’écrit séries × reps : 3×8-12, 4×10, 3×30-45 s, 3×8-12 par jambe. Cardio : 15 min, 25-30 min, 6×1 min (« Cardio facile : vélo ou elliptique » pour proposer les appareils).'],
   ['4. Repos : 90 s, 2 min, 2-3 min. Colonnes facultatives : « Muscle » (Pecs, Dos, Épaules, Biceps, Triceps, Quadriceps, Ischios, Fessiers, Mollets, Abdos, Trapèzes) et « Superset » (même lettre = enchaînés sans repos).'],
   ['5. Onglet « Planning » facultatif : une ligne par semaine avec son bloc (« Bloc 1 — Fondations »), son type (Progression ou Décharge), les RIR et l’objectif. Sans lui : 4 semaines par bloc, la 4e en décharge.'],
   ['6. Dans l’app : Programme > Importer un programme Excel. Ton historique est conservé, l’ancien programme est archivé.'],
@@ -113,10 +114,12 @@ export function feuillesModele(charge: ProgrammeCharge): Feuille[] {
       [`Séance ${i + 1} — ${s.modele.nom}`],
       ['Exercice', ...enteteBlocs, 'Repos', 'Consignes', 'Muscle', 'Superset'],
       ...s.lignes.map((l) => [
-        l.exercice.nom,
+        l.unite === 'cardio' && l.options?.length ? `${l.exercice.nom} : ${l.options.map((o) => o.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' ou $1')}` : l.exercice.nom,
         ...Array.from({ length: nbBlocs }, (_, k) => {
           const b = l.blocs[Math.min(k, l.blocs.length - 1)]!;
-          return `${b.series}×${b.repsMin === b.repsMax ? b.repsMin : `${b.repsMin}-${b.repsMax}`}${l.unite === 'secondes' ? ' s' : ''}${l.cote ? ` ${l.cote}` : ''}`;
+          const reps = b.repsMin === b.repsMax ? `${b.repsMin}` : `${b.repsMin}-${b.repsMax}`;
+          if (l.unite === 'cardio') return b.series > 1 ? `${b.series}×${reps} min` : `${reps} min`;
+          return `${b.series}×${reps}${l.unite === 'secondes' ? ' s' : ''}${l.cote ? ` ${l.cote}` : ''}`;
         }),
         l.reposLabel,
         l.consigne,

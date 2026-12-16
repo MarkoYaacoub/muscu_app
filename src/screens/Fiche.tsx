@@ -4,7 +4,7 @@ import { urlImage } from '../catalogue';
 import { ChoixExercice } from '../components/ChoixExercice';
 import { Corps } from '../components/Corps';
 import { Icone } from '../components/Icone';
-import { Feuille } from '../components/Feuille';
+import { Feuille, Puces } from '../components/Feuille';
 import { CarteRepos } from '../components/Repos';
 import { Stepper } from '../components/Stepper';
 import { db, lireReglages, REGLAGES_PAR_DEFAUT } from '../db';
@@ -40,6 +40,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const [charge, setCharge] = useState(0);
   const [reps, setReps] = useState(8);
   const [rpe, setRpe] = useState(8);
+  const [appareil, setAppareil] = useState('');
   const [edition, setEdition] = useState<SerieRealisee | null>(null);
   const [enPlus, setEnPlus] = useState(false);
   const [flash, setFlash] = useState('');
@@ -77,7 +78,10 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     const prochaine = o?.series[miennes.length];
     setCharge(derniere?.charge ?? prochaine?.charge ?? ref[miennes.length]?.charge ?? ref[0]?.charge ?? 0);
     setReps(prochaine?.reps ?? ref[miennes.length]?.reps ?? derniere?.reps ?? c.repsMin);
-    setRpe(Math.round(derniere?.rpe ?? rpeParDefaut(info)));
+    const cardio = ligne.unite === 'cardio';
+    if (cardio) setReps(c.repsMin);
+    setRpe(Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeParDefaut(info))));
+    setAppareil(derniere?.appareil ?? ref[0]?.appareil ?? ligne.options?.[0] ?? '');
   }
 
   useEffect(() => {
@@ -91,7 +95,9 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const c = cible(ligne, info);
   const series = seriesDeLigne(toutes, ligne);
   const enSecondes = ligne.unite === 'secondes';
+  const cardio = ligne.unite === 'cardio';
   const unite = enSecondes ? ' s' : '';
+  const resumeCardio = (s: SerieRealisee) => `${s.reps} min${s.appareil ? ` · ${s.appareil}` : ''} · effort ${formatKg(s.rpe)}`;
   const numero = series.length + 1;
   const complet = series.length >= c.series;
   const saisieOuverte = !complet || enPlus || edition !== null;
@@ -110,7 +116,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   async function valider() {
     debloquerAudio();
     if (edition) {
-      await modifierSerie(edition.id, { charge, reps, rpe });
+      await modifierSerie(edition.id, cardio ? { charge: 0, reps, rpe, appareil } : { charge, reps, rpe });
       setEdition(null);
       setFlash(`Série ${edition.numero} corrigée ✓`);
       await charger(false);
@@ -123,19 +129,23 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       exercicePrevuId: ligne!.remplacement ? ligne!.exerciceBase.id : undefined,
       ligneId: ligne!.id,
       numero,
-      charge,
+      charge: cardio ? 0 : charge,
       reps,
       rpe,
+      appareil: cardio ? appareil || undefined : undefined,
     });
     setEnPlus(false);
-    setFlash(`Série ${numero} enregistrée ✓`);
+    setFlash(cardio ? 'Cardio enregistré ✓' : `Série ${numero} enregistrée ✓`);
     setTimeout(() => setFlash(''), 1200);
     const apres = numero;
     // Superset : on enchaîne sur le partenaire sans repos tant qu'il a une série de retard.
     const lePartenaire = ligne!.superset
       ? lignes.find((l) => l.id !== ligne!.id && l.superset === ligne!.superset && faitesDe(l) < Math.min(apres, cible(l, info).series))
       : undefined;
-    if (lePartenaire) {
+    if (cardio) {
+      arreterRepos(); // le cardio est fait : on coupe son chrono, pas de repos après
+      setEnchainer(null);
+    } else if (lePartenaire) {
       arreterRepos();
       setEnchainer(lePartenaire);
     } else {
@@ -159,9 +169,9 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       </div>
       <div class="pad">
         <div class="kicker">
-          {ex.muscleCible}
+          {cardio ? 'Cardio · endurance' : ex.muscleCible}
           {ligne.superset ? ` · superset ${ligne.superset}` : ''}
-          {ex.materiel ? ` · ${ex.materiel}` : ''}
+          {ex.materiel && !cardio ? ` · ${ex.materiel}` : ''}
         </div>
         <h1 class="titre petit">{ex.nom}</h1>
         {ligne.remplacement && (
@@ -181,11 +191,19 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       )}
 
       <div class="carte sombre compacte">
-        <div class="stats">
-          <div><strong>{libelleCible(ligne, info)}</strong><span>objectif</span></div>
-          <div><strong>{info.rirComposes}</strong><span>RIR visé</span></div>
-          <div><strong>{ligne.reposLabel}</strong><span>repos</span></div>
-        </div>
+        {cardio ? (
+          <div class="stats">
+            <div><strong>{libelleCible(ligne, info)}</strong><span>objectif</span></div>
+            <div><strong>3-4</strong><span>effort / 10</span></div>
+            <div><strong>Zone 2</strong><span>tu peux parler</span></div>
+          </div>
+        ) : (
+          <div class="stats">
+            <div><strong>{libelleCible(ligne, info)}</strong><span>objectif</span></div>
+            <div><strong>{info.rirComposes}</strong><span>RIR visé</span></div>
+            <div><strong>{ligne.reposLabel}</strong><span>repos</span></div>
+          </div>
+        )}
         {enPlateau && (
           <p class="conseil">Plateau : 3 séances sans progrès sur cet exercice. Garde la charge et soigne l’effort (RPE). Si ça dure, change de variante au prochain bloc.</p>
         )}
@@ -193,14 +211,16 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
 
       <div class="carte">
         <div class="kicker">
-          {edition ? `Correction de la série ${edition.numero}` : complet ? (enPlus ? `Série en plus (${numero})` : `${c.series} séries faites ✓`) : `Série ${numero} sur ${c.series}`}
+          {cardio
+            ? edition ? 'Correction du cardio' : complet ? (enPlus ? 'Cardio en plus' : 'Cardio fait ✓') : c.series > 1 ? `Bloc ${numero} sur ${c.series}` : 'Cardio'
+            : edition ? `Correction de la série ${edition.numero}` : complet ? (enPlus ? `Série en plus (${numero})` : `${c.series} séries faites ✓`) : `Série ${numero} sur ${c.series}`}
         </div>
         {saisieOuverte && !edition && (precedenteSerie || objectifSerie) && (
           <div class="reperes">
             {precedenteSerie && (
               <div>
                 <span>La dernière fois</span>
-                <strong>{formatKg(precedenteSerie.charge)} kg × {precedenteSerie.reps}{unite}</strong>
+                <strong>{cardio ? `${precedenteSerie.reps} min${precedenteSerie.appareil ? ` · ${precedenteSerie.appareil}` : ''}` : `${formatKg(precedenteSerie.charge)} kg × ${precedenteSerie.reps}${unite}`}</strong>
                 <small>RPE {formatKg(precedenteSerie.rpe)}</small>
               </div>
             )}
@@ -213,7 +233,20 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
             )}
           </div>
         )}
-        {saisieOuverte && (
+        {saisieOuverte && cardio && (
+          <>
+            {ligne.options && ligne.options.length > 1 && (
+              <>
+                <div class="kicker petit-titre">Appareil</div>
+                <Puces options={ligne.options} valeur={appareil} onChange={(v) => v && setAppareil(v)} />
+              </>
+            )}
+            <Stepper label="Durée" unite="min" valeur={reps} pas={1} min={1} max={240} onChange={setReps} clavier={false} />
+            <Stepper label="Effort" unite="zone 2 ≈ 3-4" valeur={rpe} pas={1} min={1} max={10} onChange={setRpe} clavier={false} />
+            <button type="button" class="btn fantome" onClick={() => lancerRepos(reps * 60, ex.nom, 'cardio')}>Lancer un chrono de {reps} min</button>
+          </>
+        )}
+        {saisieOuverte && !cardio && (
           <>
             <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle clavier={false} />
             <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} clavier={false} />
@@ -221,7 +254,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           </>
         )}
         {edition && <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler la correction</button>}
-        {!saisieOuverte && <button type="button" class="btn fantome" onClick={() => setEnPlus(true)}>Ajouter une série en plus</button>}
+        {!saisieOuverte && <button type="button" class="btn fantome" onClick={() => setEnPlus(true)}>{cardio ? 'Ajouter du cardio en plus' : 'Ajouter une série en plus'}</button>}
       </div>
 
       {saisieOuverte && !edition && obj && series.length === 0 && <p class="aide">{obj.raison}.</p>}
@@ -245,9 +278,10 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
                     setCharge(s.charge);
                     setReps(s.reps);
                     setRpe(Math.round(s.rpe));
+                    if (s.appareil) setAppareil(s.appareil);
                   }}
                 >
-                  <strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps}{unite} · RPE {formatKg(s.rpe)}
+                  <strong>{cardio ? (series.length > 1 ? `Bloc ${s.numero}` : 'Fait') : `Série ${s.numero}`}</strong> {cardio ? resumeCardio(s) : `${formatKg(s.charge)} kg × ${s.reps}${unite} · RPE ${formatKg(s.rpe)}`}
                 </button>
                 <button type="button" aria-label={`Supprimer la série ${s.numero}`} onClick={async () => { await supprimerSerie(s.id); if (edition?.id === s.id) setEdition(null); await charger(false); }}><Icone nom="fermer" taille={18} /></button>
               </li>
@@ -256,10 +290,12 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         </div>
       )}
 
-      <div class="carte">
-        <div class="kicker">Muscles</div>
-        <Corps principal={ex.muscleCible} secondaires={ex.musclesSecondaires} />
-      </div>
+      {!cardio && (
+        <div class="carte">
+          <div class="kicker">Muscles</div>
+          <Corps principal={ex.muscleCible} secondaires={ex.musclesSecondaires} />
+        </div>
+      )}
 
       {ligne.consigne && (
         <div class="carte">
@@ -271,7 +307,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       <div class="barre-bas">
         {saisieOuverte ? (
           <button type="button" class={`btn ${flash ? 'orange' : 'lime'}`} onClick={valider}>
-            {flash || (edition ? `Corriger la série ${edition.numero}` : `Valider la série ${numero}`)}
+            {flash || (cardio ? (edition ? 'Corriger le cardio' : `Valider ${reps} min de cardio`) : edition ? `Corriger la série ${edition.numero}` : `Valider la série ${numero}`)}
           </button>
         ) : (
           <button type="button" class={`btn ${flash ? 'orange' : 'lime'}`} onClick={() => allerA(suivante)}>

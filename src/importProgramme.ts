@@ -17,8 +17,9 @@ export interface LigneImportee {
   detail?: string; // ce qui suivait le nom dans le fichier (« banc à 70-80°, prise neutre »)
   muscle?: string;
   blocs: BlocCible[];
-  unite: 'reps' | 'secondes';
+  unite: 'reps' | 'secondes' | 'cardio';
   cote?: string;
+  options?: string[];
   reposSec: number;
   reposLabel: string;
   consigne: string;
@@ -50,9 +51,15 @@ export function slug(t: string): string {
   return norm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/** « 3×8-12 », « 3x10 », « 4 x 8 à 12 », « 3×30-45 s », « 3×8-12 par jambe ». */
-export function lireBloc(c: Cellule): { bloc: BlocCible; secondes: boolean; cote?: string } | undefined {
+/** « 3×8-12 », « 3x10 », « 4 x 8 à 12 », « 3×30-45 s », « 3×8-12 par jambe » ; cardio : « 15 min », « 25-30 min », « 6×1 min ». */
+export function lireBloc(c: Cellule): { bloc: BlocCible; secondes: boolean; cote?: string; minutes?: boolean } | undefined {
   const t = texte(c).replace(/,/g, '.');
+  const duree = /^(?:(\d+)\s*[×xX*]\s*)?(\d+)(?:\s*(?:-|–|à|a)\s*(\d+))?\s*(?:min|mn|minutes?|′|')(?:\b|$)/i.exec(t);
+  if (duree) {
+    const a = Number(duree[2]);
+    const b = duree[3] ? Number(duree[3]) : a;
+    return { bloc: { series: duree[1] ? Number(duree[1]) : 1, repsMin: Math.min(a, b), repsMax: Math.max(a, b) }, secondes: false, minutes: true };
+  }
   const m = /(\d+)\s*[×xX*]\s*(\d+)(?:\s*(?:-|–|à|a)\s*(\d+))?/.exec(t);
   if (!m) return undefined;
   const series = Number(m[1]);
@@ -63,7 +70,7 @@ export function lireBloc(c: Cellule): { bloc: BlocCible; secondes: boolean; cote
   return {
     bloc: { series, repsMin: Math.min(a, b), repsMax: Math.max(a, b) },
     secondes: /^\s*(s|sec|secondes?)\b/i.test(apres),
-    cote: /par (jambe|bras|côté|cote)/i.exec(apres)?.[0],
+    cote: /par (jambe|bras|côté|cote)/i.exec(apres)?.[0]?.replace(/cote$/i, 'côté'),
   };
 }
 
@@ -99,7 +106,12 @@ export function separerNom(nom: string): { nom: string; detail?: string } {
   return { nom: t.slice(0, i).trim(), detail: detail ? majuscule(detail) : undefined };
 }
 
+// Mots entiers : « velo » ne doit pas trouver « dé-velo-ppé ».
+const CARDIO = /\b(cardio|marche|velo|elliptique|rameur|course|tapis|zone 2|hiit|intervalles?|corde a sauter|stepper|natation|bike|run)\b/;
+
 const REGLES_MUSCLE: [RegExp, string][] = [
+  [CARDIO, 'Cardio'],
+  [/pallof|oblique|russian twist|rotation du buste/, 'Abdos'],
   [/leg curl|ischio|roumain|good morning|jambes tendues/, 'Ischios'],
   [/mollet/, 'Mollets'],
   [/hip thrust|fessier|pont fessier|abduct/, 'Fessiers'],
@@ -119,7 +131,7 @@ export function devinerMuscle(nom: string): string | undefined {
   return REGLES_MUSCLE.find(([r]) => r.test(t))?.[1];
 }
 
-const MUSCLES_CONNUS = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Trapèzes', 'Lombaires', 'Adducteurs'];
+const MUSCLES_CONNUS = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Trapèzes', 'Lombaires', 'Adducteurs', 'Cardio'];
 const muscleDe = (c: Cellule) => {
   const t = norm(c);
   return t ? MUSCLES_CONNUS.find((m) => norm(m) === t || norm(m).startsWith(t) || t.startsWith(norm(m))) : undefined;
@@ -197,16 +209,21 @@ function lireSeance(f: Feuille, avertissements: string[]): SeanceImportee | unde
     // Un bloc vide reprend le précédent (ou le suivant pour le premier).
     let dernier = premier;
     const parBloc = lus.map((x) => (dernier = x ?? dernier));
-    const { nom, detail } = separerNom(brut);
-    const repos = lireRepos(cRepos >= 0 ? row[cRepos] : undefined);
+    const cardio = parBloc.some((x) => x.minutes) || (CARDIO.test(norm(brut)) && !parBloc.some((x) => x.bloc.repsMax > 60));
+    // « Cardio facile : marche inclinée, vélo ou elliptique » → nom « Cardio facile », appareils au choix.
+    const [avant, apres] = brut.split(/\s*:\s*/, 2);
+    const options = cardio && apres ? apres.split(/,\s*|\s+ou\s+/).map((o) => majuscule(o.replace(/[()]/g, '').trim())).filter(Boolean) : undefined;
+    const { nom, detail } = cardio && apres ? { nom: avant!, detail: undefined } : separerNom(brut);
+    const repos = cardio ? { sec: 0, label: '—' } : lireRepos(cRepos >= 0 ? row[cRepos] : undefined);
     const supersetCol = cSuperset >= 0 ? texte(row[cSuperset]).toUpperCase().slice(0, 2) : '';
     lignes.push({
       nom,
       detail,
-      muscle: (cMuscle >= 0 ? muscleDe(row[cMuscle]) : undefined) ?? devinerMuscle(nom) ?? devinerMuscle(brut),
+      muscle: cardio ? 'Cardio' : ((cMuscle >= 0 ? muscleDe(row[cMuscle]) : undefined) ?? devinerMuscle(nom) ?? devinerMuscle(brut)),
       blocs: parBloc.map((x) => x.bloc),
-      unite: parBloc.some((x) => x.secondes) ? 'secondes' : 'reps',
+      unite: cardio ? 'cardio' : parBloc.some((x) => x.secondes) ? 'secondes' : 'reps',
       cote: premier.cote,
+      options,
       reposSec: repos.sec,
       reposLabel: repos.label,
       consigne: cConsigne >= 0 ? texte(row[cConsigne]) : '',

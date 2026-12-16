@@ -31,14 +31,15 @@ export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
 
   if (!ex) return <main />;
   const avecSemaines = semaines.some((s) => s.chargeMax !== null);
-  const pdc = auPoidsDuCorps(points);
+  const cardio = ex.muscleCible === 'Cardio';
+  const pdc = !cardio && auPoidsDuCorps(points);
   const entier = (v: number) => Math.round(v).toLocaleString('fr-FR');
 
   return (
     <main>
       <button type="button" class="retour" onClick={nav.fermer}>← Retour</button>
       <div class="pad">
-        <div class="kicker">{ex.muscleCible}{ex.materiel ? ` · ${ex.materiel}` : ''}</div>
+        <div class="kicker">{cardio ? 'Cardio · endurance' : `${ex.muscleCible}${ex.materiel ? ` · ${ex.materiel}` : ''}`}</div>
         <h1 class="titre petit">{ex.nom}</h1>
       </div>
 
@@ -48,7 +49,13 @@ export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
         <>
           <div class="carte sombre">
             <div class="kicker light">Records</div>
-            {pdc ? (
+            {cardio ? (
+              <div class="stats">
+                <div><strong>{rec.repsSeance?.valeur ?? '—'}</strong><span>min max</span></div>
+                <div><strong>{points.reduce((t, p) => t + p.repsTotal, 0)}</strong><span>min au total</span></div>
+                <div><strong>{points.length}</strong><span>séances</span></div>
+              </div>
+            ) : pdc ? (
               <div class="stats">
                 <div><strong>{rec.reps?.valeur ?? '—'}</strong><span>reps max</span></div>
                 <div><strong>{rec.repsSeance?.valeur ?? '—'}</strong><span>reps en 1 séance</span></div>
@@ -62,7 +69,9 @@ export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
               </div>
             )}
             <p>
-              {pdc
+              {cardio
+                ? `Cardio : on suit tes minutes. Plus longue séance le ${dateCourte(rec.repsSeance!.date)}.`
+                : pdc
                 ? `Au poids du corps : on suit tes répétitions. Record le ${dateCourte(rec.reps!.date)}.`
                 : `Charge max : ${dateCourte(rec.charge!.date)} · meilleur volume : ${dateCourte(rec.volume!.date)}. Le 1RM estimé (formule d’Epley) permet de comparer des séries de reps différentes.`}
             </p>
@@ -72,27 +81,29 @@ export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
             <>
               <div class="carte">
                 <div class="entete">
-                  <div class="kicker">{pdc ? 'Reps max par semaine' : 'Charge max par semaine'}</div>
+                  <div class="kicker">{cardio ? 'Minutes de cardio par semaine' : pdc ? 'Reps max par semaine' : 'Charge max par semaine'}</div>
                   <button type="button" class="lien sombre" onClick={() => setTableau(!tableau)}>{tableau ? 'Graphiques' : 'Tableau'}</button>
                 </div>
                 {tableau ? (
                   <table class="tableau">
-                    <thead><tr><th>Semaine</th><th>{pdc ? 'Reps max' : 'Charge max'}</th><th>{pdc ? 'Reps totales' : 'Volume'}</th></tr></thead>
+                    <thead><tr><th>Semaine</th><th>{cardio ? 'Minutes' : pdc ? 'Reps max' : 'Charge max'}</th><th>{cardio ? 'Séances' : pdc ? 'Reps totales' : 'Volume'}</th></tr></thead>
                     <tbody>
                       {semaines.map((s) => (
                         <tr key={s.semaine}>
                           <td>S{s.semaine}</td>
-                          <td>{pdc ? (s.repsMax ?? '—') : s.chargeMax === null ? '—' : `${formatKg(s.chargeMax)} kg`}</td>
-                          <td>{pdc ? (s.repsTotal ?? '—') : s.volume === null ? '—' : `${entier(s.volume)} kg`}</td>
+                          <td>{cardio ? (s.repsTotal ?? '—') : pdc ? (s.repsMax ?? '—') : s.chargeMax === null ? '—' : `${formatKg(s.chargeMax)} kg`}</td>
+                          <td>{cardio ? (s.repsTotal === null ? '—' : points.filter((p) => p.semaine === s.semaine).length) : pdc ? (s.repsTotal ?? '—') : s.volume === null ? '—' : `${entier(s.volume)} kg`}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                ) : (
-                  <Graphe type="ligne" unite={pdc ? 'reps' : 'kg'} format={formatKg} points={semaines.map((s) => ({ label: `S${s.semaine}`, valeur: pdc ? s.repsMax : s.chargeMax }))} />
+                ) : cardio ? (
+                    <Graphe type="barres" unite="min" format={entier} points={semaines.map((s) => ({ label: `S${s.semaine}`, valeur: s.repsTotal }))} />
+                  ) : (
+                    <Graphe type="ligne" unite={pdc ? 'reps' : 'kg'} format={formatKg} points={semaines.map((s) => ({ label: `S${s.semaine}`, valeur: pdc ? s.repsMax : s.chargeMax }))} />
                 )}
               </div>
-              {!tableau && (
+              {!tableau && !cardio && (
                 <div class="carte">
                   <div class="kicker">{pdc ? 'Reps totales par semaine' : 'Volume par semaine (charge × reps)'}</div>
                   <Graphe type="barres" unite={pdc ? 'reps' : 'kg'} format={entier} points={semaines.map((s) => ({ label: `S${s.semaine}`, valeur: pdc ? s.repsTotal : s.volume }))} />
@@ -107,7 +118,7 @@ export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
               {[...points].reverse().map((p) => (
                 <li key={p.seanceId}>
                   <button type="button" class="serie-texte" onClick={() => nav.ouvrir({ type: 'historique', seanceId: p.seanceId })}>
-                    <strong>{dateCourte(p.date)}{p.semaine ? ` · S${p.semaine}` : ''}</strong> {p.series.map((s) => (pdc ? `${s.reps} reps` : `${formatKg(s.charge)}×${s.reps}`)).join(' · ')}
+                    <strong>{dateCourte(p.date)}{p.semaine ? ` · S${p.semaine}` : ''}</strong> {p.series.map((s) => (cardio ? `${s.reps} min${s.appareil ? ` ${s.appareil.toLowerCase()}` : ''}` : pdc ? `${s.reps} reps` : `${formatKg(s.charge)}×${s.reps}`)).join(' · ')}
                   </button>
                 </li>
               ))}
@@ -116,10 +127,12 @@ export function ExerciceDetail({ exerciceId }: { exerciceId: string }) {
         </>
       )}
 
-      <div class="carte">
-        <div class="kicker">Muscles</div>
-        <Corps principal={ex.muscleCible} secondaires={ex.musclesSecondaires} />
-      </div>
+      {!cardio && (
+        <div class="carte">
+          <div class="kicker">Muscles</div>
+          <Corps principal={ex.muscleCible} secondaires={ex.musclesSecondaires} />
+        </div>
+      )}
     </main>
   );
 }

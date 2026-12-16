@@ -54,8 +54,10 @@ export interface LigneModele {
   ordre: number;
   /** Cible de chaque bloc du programme (3 pour le programme par défaut : Fondations, Volume, Intensification). */
   blocs: BlocCible[];
-  unite: 'reps' | 'secondes';
+  /** cardio : les « reps » sont des minutes, sans charge. */
+  unite: 'reps' | 'secondes' | 'cardio';
   cote?: string; // « par jambe »
+  options?: string[]; // cardio : appareils au choix (vélo, elliptique…)
   reposSec: number;
   reposLabel: string;
   consigne: string;
@@ -80,6 +82,7 @@ export interface SerieRealisee {
   exerciceId: string; // exercice réellement fait
   exercicePrevuId?: string; // exercice prévu, si remplacé
   ligneId?: string; // ligne du programme à laquelle la série appartient
+  appareil?: string; // cardio : appareil utilisé
   numero: number;
   charge: number; // kg
   reps: number;

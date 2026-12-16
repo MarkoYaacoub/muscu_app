@@ -21,6 +21,10 @@ un onglet par séance avec une ligne d'en-tête « Exercice | Bloc 1 | Bloc 2…
 (+ « Muscle » et « Superset » facultatifs), et un onglet « Planning » facultatif
 (« Semaine | Bloc | Type | RIR composés | RIR isolations | Objectif »). Code : `src/importProgramme.ts`, `src/importer.ts`.
 
+Cardio : une durée en minutes dans les blocs (« 15 min », « 25-30 min », « 6×1 min ») fait de la ligne un exercice
+cardio ; les appareils au choix se notent après deux-points (« Cardio facile : vélo, elliptique ou marche inclinée »).
+Dans l'app, une ligne cardio se saisit en minutes + effort /10, avec l'appareil et un chrono, sans charge ni repos.
+
 ## Organisation
 
 - `src/screens` : les écrans (accueil, séance, fiche exercice, progression, programme, réglages).

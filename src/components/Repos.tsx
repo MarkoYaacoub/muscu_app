@@ -9,11 +9,11 @@ export function CarteRepos() {
     <div class={`carte sombre repos ${termine ? 'alerte' : ''}`} role="timer" aria-live={termine ? 'assertive' : 'off'}>
       <div class="repos-ligne">
         <div class="repos-temps">
-          <span class="kicker light">{termine ? 'Repos terminé' : 'Repos'}</span>
+          <span class="kicker light">{repos.type === 'cardio' ? (termine ? 'Cardio terminé' : 'Cardio') : termine ? 'Repos terminé' : 'Repos'}</span>
           <strong class={termine ? 'fini' : ''}>{termine ? 'GO' : formater(restant)}</strong>
         </div>
-        {!termine && <button type="button" class="mini" onClick={() => ajusterRepos(-15)}>−15</button>}
-        {!termine && <button type="button" class="mini" onClick={() => ajusterRepos(15)}>+15</button>}
+        {!termine && <button type="button" class="mini" onClick={() => ajusterRepos(repos.type === 'cardio' ? -60 : -15)}>{repos.type === 'cardio' ? '−1′' : '−15'}</button>}
+        {!termine && <button type="button" class="mini" onClick={() => ajusterRepos(repos.type === 'cardio' ? 60 : 15)}>{repos.type === 'cardio' ? '+1′' : '+15'}</button>}
         <button type="button" class="mini plein" onClick={arreterRepos}>{termine ? 'OK' : 'Passer'}</button>
       </div>
       <div class="jauge" aria-hidden="true"><span style={{ width: `${progression * 100}%` }} /></div>
@@ -27,7 +27,7 @@ export function PastilleRepos({ onClick }: { onClick?: () => void }) {
   if (!repos) return null;
   return (
     <button type="button" class={`pastille ${termine ? 'alerte' : ''}`} onClick={onClick ?? arreterRepos}>
-      <span class="kicker">{termine ? 'Repos terminé' : 'Repos'}</span>
+      <span class="kicker">{repos.type === 'cardio' ? 'Cardio' : termine ? 'Repos terminé' : 'Repos'}</span>
       <strong>{termine ? 'GO' : formater(restant)}</strong>
     </button>
   );

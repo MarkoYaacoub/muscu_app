@@ -66,7 +66,8 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
   const complets = lignes.filter((l) => faitesDe(l) >= cible(l, info).series);
   const nonFaits = lignes.filter((l) => faitesDe(l) === 0);
   const duree = seance.statut === 'terminee' ? (seance.dureeSec ?? 0) : Math.round((maintenant - seance.debutMs) / 1000);
-  const enSecondes = new Set(lignes.filter((l) => l.unite === 'secondes').map((l) => l.exercice.id));
+  const enSecondes = new Set(lignes.filter((l) => l.unite !== 'reps').map((l) => l.exercice.id));
+  const minutesCardio = series.filter((s) => lignes.some((l) => l.unite === 'cardio' && l.exercice.id === s.exerciceId)).reduce((t, s) => t + s.reps, 0);
   const ouvrir = (l: LigneAvecExercice) => nav.remplacer({ type: 'fiche', seanceId, ligneId: l.id });
 
   if (fin) {
@@ -83,7 +84,10 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
             <div><strong>{series.length}</strong><span>séries</span></div>
             <div><strong>{Math.round(tonnage(series, enSecondes)).toLocaleString('fr-FR')}</strong><span>kg soulevés</span></div>
           </div>
-          <p>{complets.length} exercice{complets.length > 1 ? 's' : ''} terminé{complets.length > 1 ? 's' : ''} sur {lignes.length}.</p>
+          <p>
+            {complets.length} exercice{complets.length > 1 ? 's' : ''} terminé{complets.length > 1 ? 's' : ''} sur {lignes.length}
+            {minutesCardio > 0 ? `, dont ${minutesCardio} min de cardio` : ''}.
+          </p>
         </div>
         {records.length > 0 && (
           <div class="carte record">

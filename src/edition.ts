@@ -42,10 +42,10 @@ export async function ajouterLigne(seanceModeleId: string, exercice: Exercice, r
     seanceModeleId,
     exerciceId: exercice.id,
     ordre: Math.max(0, ...lignes.map((l) => l.ordre)) + 1,
-    blocs: Array.from({ length: nbBlocs }, () => ({ ...bloc })),
-    unite: 'reps',
-    reposSec,
-    reposLabel: libelleRepos(reposSec),
+    blocs: Array.from({ length: nbBlocs }, () => (exercice.muscleCible === 'Cardio' ? { series: 1, repsMin: 20, repsMax: 20 } : { ...bloc })),
+    unite: exercice.muscleCible === 'Cardio' ? 'cardio' : 'reps',
+    reposSec: exercice.muscleCible === 'Cardio' ? 0 : reposSec,
+    reposLabel: exercice.muscleCible === 'Cardio' ? '—' : libelleRepos(reposSec),
     consigne: '',
   });
   return id;

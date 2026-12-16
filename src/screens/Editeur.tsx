@@ -6,6 +6,7 @@ import { Stepper } from '../components/Stepper';
 import { db, lireReglages } from '../db';
 import { ajouterLigne, changerExercice, deplacerLigne, libelleRepos, majLigne, supprimerLigne } from '../edition';
 import { useNav } from '../nav';
+import { infoSemaine, libelleCible } from '../planning';
 import { chargerProgramme, type LigneAvecExercice } from '../repo';
 import type { BlocCible, LigneModele, SeanceModele } from '../types';
 
@@ -45,7 +46,7 @@ export function Editeur({ modeleId }: { modeleId: string }) {
             <button type="button" class="ex-texte" onClick={() => setEdite(l)}>
               <strong>{i + 1}. {l.exercice.nom}</strong>
               <small>
-                {l.blocs.map(bloc).join(' · ')}{l.unite === 'secondes' ? ' s' : ''} · repos {l.reposLabel}
+                {l.unite === 'cardio' ? libelleCible(l, infoSemaine(1)) : `${l.blocs.map(bloc).join(' · ')}${l.unite === 'secondes' ? ' s' : ''} · repos ${l.reposLabel}`}
                 {l.superset ? ` · superset ${l.superset}` : ''}
               </small>
               {l.remplacement && <small>Remplace {l.exerciceBase.nom} pour tout le programme</small>}
@@ -101,7 +102,8 @@ function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: (
     });
 
   async function enregistrer() {
-    await majLigne(ligne.id, { blocs, reposSec: repos, reposLabel: libelleRepos(repos), superset: superset || undefined, consigne });
+    const cardio = ligne.unite === 'cardio';
+    await majLigne(ligne.id, { blocs, reposSec: cardio ? 0 : repos, reposLabel: cardio ? '—' : libelleRepos(repos), superset: superset || undefined, consigne });
     onClose();
   }
 
@@ -131,9 +133,9 @@ function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: (
       </div>}
       {blocs.length > 1 && <p class="aide">Chaque bloc correspond à une période du programme (voir l’onglet Programme). Les semaines de décharge gardent la moitié des séries.</p>}
       <Stepper compact label="Séries" valeur={b.series} pas={1} min={1} max={10} onChange={(v) => majBloc('series', v)} />
-      <Stepper compact label={ligne.unite === 'secondes' ? 'Durée mini' : 'Reps mini'} unite={ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMin} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMin', v)} />
-      <Stepper compact label={ligne.unite === 'secondes' ? 'Durée maxi' : 'Reps maxi'} unite={ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMax} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMax', v)} />
-      <Stepper compact label="Repos" unite={libelleRepos(repos)} valeur={repos} pas={15} min={15} max={600} onChange={setRepos} />
+      <Stepper compact label={ligne.unite === 'reps' ? 'Reps mini' : 'Durée mini'} unite={ligne.unite === 'cardio' ? 'min' : ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMin} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMin', v)} />
+      <Stepper compact label={ligne.unite === 'reps' ? 'Reps maxi' : 'Durée maxi'} unite={ligne.unite === 'cardio' ? 'min' : ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMax} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMax', v)} />
+      {ligne.unite !== 'cardio' && <Stepper compact label="Repos" unite={libelleRepos(repos)} valeur={repos} pas={15} min={15} max={600} onChange={setRepos} />}
       <div class="kicker petit-titre">Superset (enchaîné sans repos avec la même lettre)</div>
       <Puces options={['A', 'B', 'C', 'D'] as const} valeur={superset as 'A' | 'B' | 'C' | 'D' | ''} onChange={setSuperset} />
       <div class="kicker petit-titre">Consignes</div>

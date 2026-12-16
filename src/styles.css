@@ -252,7 +252,7 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .outils button:disabled { opacity: .25; }
 .outils .danger { width: auto; padding: 0 10px; background: var(--acc); font-size: 13px; }
 .carte.bloc p { color: var(--ink); }
-.series .serie-texte { width: auto; height: auto; min-height: 44px; font-size: 14px; color: var(--ink); text-align: left; }
+.series .serie-texte { width: auto; height: auto; min-height: 44px; font-size: 14px; color: var(--ink); text-align: left; justify-content: flex-start; gap: 8px; }
 .actions { gap: 6px; }
 .action { padding: 0 11px; font-size: 11px; letter-spacing: .04em; }
 .carte.repos .entete .kicker { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

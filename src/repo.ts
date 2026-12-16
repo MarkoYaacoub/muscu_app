@@ -124,6 +124,7 @@ export interface NouvelleSerie {
   rpe: number;
   ligneId?: string;
   exercicePrevuId?: string;
+  appareil?: string;
 }
 
 export async function ajouterSerie(s: NouvelleSerie, base: MuscuDB = db): Promise<void> {
@@ -134,6 +135,7 @@ export async function ajouterSerie(s: NouvelleSerie, base: MuscuDB = db): Promis
       exerciceId: s.exerciceId,
       exercicePrevuId: s.exercicePrevuId,
       ligneId: s.ligneId,
+      appareil: s.appareil,
       numero: s.numero,
       charge: s.charge,
       reps: s.reps,
@@ -147,7 +149,7 @@ export async function ajouterSerie(s: NouvelleSerie, base: MuscuDB = db): Promis
   });
 }
 
-export async function modifierSerie(id: string, valeurs: Pick<SerieRealisee, 'charge' | 'reps' | 'rpe'>, base: MuscuDB = db): Promise<void> {
+export async function modifierSerie(id: string, valeurs: Pick<SerieRealisee, 'charge' | 'reps' | 'rpe'> & { appareil?: string }, base: MuscuDB = db): Promise<void> {
   await base.seriesRealisees.update(id, valeurs);
 }
 

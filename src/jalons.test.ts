@@ -112,7 +112,7 @@ describe('remplacement, édition, sauvegarde et export', () => {
     await changerExercice(lignes[0]!.id, traction, base);
     await supprimerLigne(id, base);
     lignes = (await chargerProgramme(base))!.seances.find((s) => s.modele.id === 'sm-lower-b')!.lignes;
-    expect(lignes).toHaveLength(7);
+    expect(lignes).toHaveLength(9);
     expect(lignes[0]!.exercice.id).toBe(traction.id);
     expect(libelleRepos(150)).toBe('2,5 min');
     expect(libelleRepos(45)).toBe('45 s');
@@ -129,7 +129,7 @@ describe('remplacement, édition, sauvegarde et export', () => {
     const nouveau = await nouveauCycle(p2, true, new Date(2026, 11, 16), base);
     const c = (await chargerProgramme(base))!;
     expect(c.programme.id).toBe(nouveau.id);
-    expect(c.seances.map((x) => x.lignes.length)).toEqual([9, 9, 11, 7]);
+    expect(c.seances.map((x) => x.lignes.length)).toEqual([10, 9, 11, 9]);
     expect((await base.programmes.get(p.id))!.statut).toBe('termine');
     expect(await base.seriesRealisees.count()).toBe(1);
 
@@ -169,7 +169,7 @@ describe('remplacement, édition, sauvegarde et export', () => {
     expect(donnees(classeur[0]!)).toHaveLength(3);
     expect(donnees(classeur[1]!)).toHaveLength(2);
     expect(JSON.stringify(donnees(classeur[2]!))).toContain('85 × 7 · 87,5 × 6');
-    expect(donnees(classeur[4]!)).toHaveLength(37);
+    expect(donnees(classeur[4]!)).toHaveLength(40);
   });
 });
 

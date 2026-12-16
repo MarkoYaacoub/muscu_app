@@ -14,8 +14,8 @@ export interface EntreeCatalogue {
   image?: string;
 }
 
-export const MUSCLES = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Trapèzes', 'Lombaires', 'Adducteurs'];
-export const MATERIELS = ['Haltères', 'Barre', 'Barre EZ', 'Poulie', 'Machine', 'Smith', 'Poids du corps', 'Kettlebell', 'Lesté', 'Trap bar'];
+export const MUSCLES = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Trapèzes', 'Lombaires', 'Adducteurs', 'Cardio'];
+export const MATERIELS = ['Haltères', 'Barre', 'Barre EZ', 'Poulie', 'Machine', 'Smith', 'Poids du corps', 'Kettlebell', 'Lesté', 'Trap bar', 'Machine cardio'];
 
 let cache: Promise<EntreeCatalogue[]> | undefined;
 

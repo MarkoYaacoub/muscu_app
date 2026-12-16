@@ -6,11 +6,11 @@ import { ajouterSerie, chargerProgramme, demarrerSeance, dernieresSeries, series
 import { construireProgramme, ensureSeed, migrerProgramme, parseBloc, parseRepos } from './seed';
 
 describe('programme pré-chargé', () => {
-  it('contient 4 séances de 9, 9, 11 et 7 exercices', () => {
+  it('contient 4 séances de 10, 9, 11 et 9 exercices (cardio compris)', () => {
     const { seances, lignes } = construireProgramme(new Date(2026, 11, 16));
     expect(seances.map((s) => s.nom)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
     const nb = (id: string) => lignes.filter((l) => l.seanceModeleId === id).length;
-    expect([nb('sm-upper-a'), nb('sm-lower-a'), nb('sm-upper-b'), nb('sm-lower-b')]).toEqual([9, 9, 11, 7]);
+    expect([nb('sm-upper-a'), nb('sm-lower-a'), nb('sm-upper-b'), nb('sm-lower-b')]).toEqual([10, 9, 11, 9]);
   });
 
   it('lit les séries, reps et repos du tableur', () => {
@@ -74,9 +74,9 @@ describe('séance en base', () => {
   it('ne pré-charge le programme qu’une seule fois', async () => {
     await ensureSeed(base);
     expect(await base.programmes.count()).toBe(1);
-    expect(await base.lignesModeles.count()).toBe(36);
+    expect(await base.lignesModeles.count()).toBe(39);
     const charge = await chargerProgramme(base);
-    expect(charge?.seances.map((s) => s.lignes.length)).toEqual([9, 9, 11, 7]);
+    expect(charge?.seances.map((s) => s.lignes.length)).toEqual([10, 9, 11, 9]);
   });
 
   it('enregistre des séries, garde l’ordre suivi et retrouve la dernière perf', async () => {
@@ -104,7 +104,7 @@ describe('séance en base', () => {
   });
 });
 
-describe('mise à jour du programme déjà installé (v1 → v2)', () => {
+describe('mise à jour du programme déjà installé (v1 → dernière version)', () => {
   it('ajoute les nouveaux exercices sans toucher à l’historique ni à la semaine en cours', async () => {
     const base = new MuscuDB(`test-${Math.random()}`);
     await base.open();
@@ -120,9 +120,9 @@ describe('mise à jour du programme déjà installé (v1 → v2)', () => {
 
     await ensureSeed(base);
     const c = (await chargerProgramme(base))!;
-    expect(c.seances.map((x) => x.lignes.length)).toEqual([9, 9, 11, 7]);
+    expect(c.seances.map((x) => x.lignes.length)).toEqual([10, 9, 11, 9]);
     expect(c.programme.dateDebut).toBe('2026-11-16');
-    expect(c.programme.seedVersion).toBe(2);
+    expect(c.programme.seedVersion).toBe(3);
     expect(c.seances[0]!.lignes[0]!.id).toBe('lm-upper-a-1');
     expect(c.seances[2]!.lignes.map((l) => l.exercice.nom)).toContain('Curl pupitre barre EZ');
     expect(c.seances[3]!.lignes.find((l) => l.exerciceId === 'ex-leg-curl-allonge')!.blocs[0].series).toBe(4);

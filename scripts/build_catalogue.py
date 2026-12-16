@@ -43,6 +43,8 @@ PROGRAMME = {
  'ex-curl-pupitre-barre-ez': ('0070', 'Preacher_Curl'),
  'ex-pushdown-prise-inversee': ('0207', 'Reverse_Grip_Triceps_Pushdown'),
  'ex-curl-poulie-derriere-le-corps': ('0190', 'Standing_One-Arm_Cable_Curl'),
+ # Version avec cardio (décembre 2026)
+ 'ex-pallof-press-a-la-poulie': ('0979', 'Pallof_Press'),
 }
 QUADS = ('Squat', 'Hack squat', 'Presse', 'Fente', 'Leg extension', 'Step-up', 'Goblet', 'Box squat', 'Sissy')
 ISCHIOS = ('Soulevé de terre roumain', 'Soulevé de terre jambes tendues', 'Good morning', 'Leg curl')

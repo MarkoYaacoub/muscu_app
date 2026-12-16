@@ -76,6 +76,10 @@ export function cible(ligne: LigneModele, info: InfoSemaine): BlocCible {
 
 export function libelleCible(ligne: LigneModele, info: InfoSemaine): string {
   const c = cible(ligne, info);
+  if (ligne.unite === 'cardio') {
+    const duree = c.repsMin === c.repsMax ? `${c.repsMin}` : `${c.repsMin}-${c.repsMax}`;
+    return c.series > 1 ? `${c.series}×${duree} min` : `${duree} min`;
+  }
   const unite = ligne.unite === 'secondes' ? ' s' : '';
   const cote = ligne.cote ? ` ${ligne.cote}` : '';
   return `${c.series}×${c.repsMin}-${c.repsMax}${unite}${cote}`;

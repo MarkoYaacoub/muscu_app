@@ -7,6 +7,7 @@ export interface Repos {
   totalSec: number;
   libelle: string;
   signale: boolean; // la fin a déjà été signalée (flash, bip)
+  type?: 'repos' | 'cardio';
 }
 
 const CLE = 'muscu-repos';
@@ -35,8 +36,8 @@ function publier(suivant: Repos | null) {
 
 export const reposActuel = () => etat;
 
-export function lancerRepos(secondes: number, libelle: string) {
-  publier({ finMs: demarrer(Date.now(), secondes).finMs, totalSec: secondes, libelle, signale: false });
+export function lancerRepos(secondes: number, libelle: string, type: 'repos' | 'cardio' = 'repos') {
+  publier({ finMs: demarrer(Date.now(), secondes).finMs, totalSec: secondes, libelle, signale: false, type });
 }
 
 export function ajusterRepos(deltaSec: number) {

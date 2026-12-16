@@ -4,7 +4,7 @@ import { enrichirExercices } from './catalogue';
 import { MuscuDB } from './db';
 import { appliquerImport, feuillesModele } from './importer';
 import { devinerMuscle, lireBloc, lireClasseur, lireRepos, rapprocher, separerNom, type Feuille } from './importProgramme';
-import { cible, infoSemaine } from './planning';
+import { cible, infoSemaine, libelleCible } from './planning';
 import { ajouterSerie, chargerProgramme, demarrerSeance } from './repo';
 import { ensureSeed, migrerProgramme } from './seed';
 
@@ -119,7 +119,9 @@ describe('import dans l’app', () => {
     expect(p.planning).toHaveLength(12);
     expect(p.seances.map((s) => s.lignes.length)).toEqual(charge.seances.map((s) => s.lignes.length));
     expect(p.seances[0]!.lignes.map((l) => l.superset ?? '-')).toEqual(charge.seances[0]!.lignes.map((l) => l.superset ?? '-'));
-    expect(p.seances[3]!.lignes.at(-1)!.unite).toBe('secondes');
+    expect(p.seances[3]!.lignes.at(-1)!.unite).toBe('cardio');
+    expect(p.seances[3]!.lignes.at(-1)!.options).toEqual(['Vélo', 'Elliptique', 'Marche inclinée']);
+    expect(p.seances[3]!.lignes.at(-3)!.unite).toBe('secondes');
     const r = rapprocher(p, await base.exercices.toArray(), []);
     expect(r.flat().every((x) => x.statut === 'connu')).toBe(true);
   });
@@ -145,5 +147,45 @@ describe('import dans l’app', () => {
     expect(infoSemaine(3, c.programme).decharge).toBe(true);
     // Une mise à jour du programme pré-chargé ne touche jamais un programme importé.
     expect(await migrerProgramme(base)).toBe(false);
+  });
+});
+
+describe('cardio', () => {
+  it('lit les durées de cardio', () => {
+    expect(lireBloc('15 min')).toMatchObject({ bloc: { series: 1, repsMin: 15, repsMax: 15 }, minutes: true });
+    expect(lireBloc('25-30 min')?.bloc).toEqual({ series: 1, repsMin: 25, repsMax: 30 });
+    expect(lireBloc('6×1 min')?.bloc).toEqual({ series: 6, repsMin: 1, repsMax: 1 });
+    expect(lireBloc('3×10-12 par côté')?.cote).toBe('par côté');
+    expect(devinerMuscle('Développé couché barre')).toBe('Pecs'); // « velo » ne doit pas être trouvé dans « développé »
+    expect(devinerMuscle('Pallof press à la poulie (obliques)')).toBe('Abdos');
+    expect(devinerMuscle('Vélo')).toBe('Cardio');
+  });
+
+  it('importe une ligne de cardio avec ses appareils au choix', () => {
+    const p = lireClasseur(
+      [{ sheet: 'S1 Haut', data: [['Exercice', 'Bloc 1', 'Repos', 'Consignes'], ['Curl', '3×10', '1 min', ''], ['Cardio facile : marche inclinée, vélo ou elliptique', '15 min', '-', 'Zone 2.']] }],
+      'x.xlsx',
+    );
+    const cardio = p.seances[0]!.lignes[1]!;
+    expect(cardio).toMatchObject({ nom: 'Cardio facile', unite: 'cardio', muscle: 'Cardio', reposSec: 0, options: ['Marche inclinée', 'Vélo', 'Elliptique'] });
+    expect(cible({ ...cardio, id: 'l', seanceModeleId: 's', exerciceId: 'e', ordre: 1 }, infoSemaine(4))).toEqual({ series: 1, repsMin: 15, repsMax: 15 });
+    expect(libelleCible({ ...cardio, id: 'l', seanceModeleId: 's', exerciceId: 'e', ordre: 1 }, infoSemaine(1))).toBe('15 min');
+  });
+
+  it('met à jour un programme installé en v2 avec le cardio, sans toucher à l’historique', async () => {
+    const base = new MuscuDB(`t-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    const cardioIds = (await base.lignesModeles.toArray()).filter((l) => l.unite === 'cardio' || l.exerciceId === 'ex-pallof-press-a-la-poulie').map((l) => l.id);
+    await base.lignesModeles.bulkDelete(cardioIds);
+    await base.programmes.update('prog-1', { seedVersion: 2 });
+    const s = await demarrerSeance('prog-1', 'sm-upper-a', 1, base);
+    await ajouterSerie({ seanceId: s.id, exerciceId: 'ex-squat-barre', numero: 1, charge: 90, reps: 8, rpe: 8 }, base);
+    await ensureSeed(base);
+    const c = (await chargerProgramme(base))!;
+    expect(c.seances.map((x) => x.lignes.length)).toEqual([10, 9, 11, 9]);
+    expect(c.seances[0]!.lignes.at(-1)!.exercice.id).toBe(c.seances[3]!.lignes.at(-1)!.exercice.id); // le même exercice cardio, un seul historique
+    expect(c.programme.seedVersion).toBe(3);
+    expect(await base.seriesRealisees.count()).toBe(1);
   });
 });

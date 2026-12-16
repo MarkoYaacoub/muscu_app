@@ -34,14 +34,15 @@ export function Progression() {
         if (!ex) continue;
         const points = parSeance(series, h.seances);
         const r = records(points);
+        const cardio = ex.muscleCible === 'Cardio';
         const pdc = auPoidsDuCorps(points);
-        const mesure = (p: (typeof points)[number]) => (pdc ? p.repsMax : p.e1rmMax);
+        const mesure = (p: (typeof points)[number]) => (cardio ? p.repsTotal : pdc ? p.repsMax : p.e1rmMax);
         const premier = mesure(points[0]!);
         const dernier = points.at(-1)!;
         res.push({
           exercice: ex,
-          derniere: pdc ? `${dernier.repsMax} reps` : `${formatKg(dernier.chargeMax)} kg × ${dernier.repsAChargeMax}`,
-          record: pdc ? `${r.reps?.valeur ?? 0} reps` : `1RM ${formatKg(r.e1rm?.valeur ?? 0)} kg`,
+          derniere: cardio ? `${dernier.repsTotal} min` : pdc ? `${dernier.repsMax} reps` : `${formatKg(dernier.chargeMax)} kg × ${dernier.repsAChargeMax}`,
+          record: cardio ? `${points.reduce((t, p) => t + p.repsTotal, 0)} min au total` : pdc ? `${r.reps?.valeur ?? 0} reps` : `1RM ${formatKg(r.e1rm?.valeur ?? 0)} kg`,
           tendance: points.map(mesure),
           evolution: points.length > 1 && premier > 0 ? (mesure(dernier) / premier - 1) * 100 : undefined,
         });

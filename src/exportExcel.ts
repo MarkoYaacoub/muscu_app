@@ -35,12 +35,14 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
   const seances = new Map(d.seances.map((s) => [s.id, s]));
   const nomEx = (id?: string) => (id ? (exercices.get(id)?.nom ?? id) : '');
   const series = d.series.filter((s) => seances.has(s.seanceRealiseeId)).sort((a, b) => a.horodatage - b.horodatage);
+  const estCardio = (id: string) => exercices.get(id)?.muscleCible === 'Cardio';
 
   // 1. Une ligne par série.
   const lignesSeries: Row[] = [
-    ['Date', 'Semaine', 'Séance', 'Exercice', 'Exercice prévu', 'Muscle', 'Série', 'Charge (kg)', 'Reps', 'RPE', '1RM estimé (kg)'].map(titre),
+    ['Date', 'Semaine', 'Séance', 'Exercice', 'Exercice prévu', 'Muscle', 'Série', 'Charge (kg)', 'Reps', 'RPE', '1RM estimé (kg)', 'Cardio (min)', 'Appareil'].map(titre),
     ...series.map((s): Row => {
       const seance = seances.get(s.seanceRealiseeId)!;
+      const cardio = estCardio(s.exerciceId);
       return [
         date(seance.date),
         nombre(seance.semaine, '0'),
@@ -49,10 +51,12 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
         s.exercicePrevuId ? nomEx(s.exercicePrevuId) : '',
         exercices.get(s.exerciceId)?.muscleCible ?? '',
         nombre(s.numero, '0'),
-        nombre(s.charge),
-        nombre(s.reps, '0'),
+        cardio ? null : nombre(s.charge),
+        cardio ? null : nombre(s.reps, '0'),
         nombre(s.rpe),
-        nombre(e1rm(s.charge, s.reps), '0.0'),
+        cardio ? null : nombre(e1rm(s.charge, s.reps), '0.0'),
+        cardio ? nombre(s.reps, '0') : null,
+        s.appareil ?? null,
       ];
     }),
   ];
@@ -61,13 +65,17 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
   const parEx = new Map<string, SerieRealisee[]>();
   for (const s of series) parEx.set(s.exerciceId, [...(parEx.get(s.exerciceId) ?? []), s]);
   const recap: Row[] = [
-    ['Exercice', 'Muscle', 'Séances', 'Séries', 'Charge max (kg)', 'Reps à la charge max', 'Date charge max', 'Volume total (kg)', '1RM estimé début', '1RM estimé fin', 'Progression 1RM (%)'].map(titre),
+    ['Exercice', 'Muscle', 'Séances', 'Séries', 'Charge max (kg)', 'Reps à la charge max', 'Date charge max', 'Volume total (kg)', '1RM estimé début', '1RM estimé fin', 'Progression 1RM (%)', 'Cardio total (min)'].map(titre),
   ];
   for (const [id, liste] of [...parEx].sort((a, b) => nomEx(a[0]).localeCompare(nomEx(b[0])))) {
     const points = parSeance(liste, seances);
     const r = records(points);
     const debut = points[0]!.e1rmMax;
     const fin = points.at(-1)!.e1rmMax;
+    if (estCardio(id)) {
+      recap.push([nomEx(id), 'Cardio', nombre(points.length, '0'), nombre(liste.length, '0'), null, null, null, null, null, null, null, nombre(liste.reduce((t, s) => t + s.reps, 0), '0')]);
+      continue;
+    }
     recap.push([
       nomEx(id),
       exercices.get(id)?.muscleCible ?? '',
@@ -80,6 +88,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
       nombre(debut, '0.0'),
       nombre(fin, '0.0'),
       points.length > 1 && debut > 0 ? nombre((fin / debut - 1) * 100, '0.0') : null,
+      null,
     ]);
   }
 
@@ -99,7 +108,8 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
         nomEx(id),
         ...Array.from({ length: nbSemaines }, (_, i) => {
           const semaine = desEx.filter((s) => seances.get(s.seanceRealiseeId)?.semaine === i + 1);
-          return semaine.length ? resumeSeries(semaine) : null;
+          if (!semaine.length) return null;
+          return estCardio(id) ? semaine.map((s) => `${s.reps} min${s.appareil ? ` ${s.appareil.toLowerCase()}` : ''}`).join(' · ') : resumeSeries(semaine);
         }),
       ]);
     }
@@ -134,6 +144,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
     for (const l of bloc.lignes) {
       const b = (i: number) => {
         const c = l.blocs[Math.min(i, l.blocs.length - 1)]!;
+        if (l.unite === 'cardio') return `${c.series > 1 ? `${c.series}×` : ''}${c.repsMin === c.repsMax ? c.repsMin : `${c.repsMin}-${c.repsMax}`} min`;
         return `${c.series}×${c.repsMin}-${c.repsMax}${l.unite === 'secondes' ? ' s' : ''}${l.cote ? ` ${l.cote}` : ''}`;
       };
       programme.push([bloc.modele.nom, l.exercice.nom, ...Array.from({ length: nbBlocs }, (_, i) => b(i)), l.reposLabel, l.consigne]);
@@ -142,8 +153,8 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
 
   const largeurs = (...w: number[]) => w.map((width) => ({ width }));
   return [
-    { sheet: 'Séries', data: lignesSeries, columns: largeurs(11, 8, 10, 34, 28, 12, 6, 11, 6, 6, 14), stickyRowsCount: 1 },
-    { sheet: 'Récap', data: recap, columns: largeurs(34, 12, 9, 8, 14, 10, 14, 15, 14, 13, 16), stickyRowsCount: 1 },
+    { sheet: 'Séries', data: lignesSeries, columns: largeurs(11, 8, 10, 34, 28, 12, 6, 11, 6, 6, 14, 12, 16), stickyRowsCount: 1 },
+    { sheet: 'Récap', data: recap, columns: largeurs(34, 12, 9, 8, 14, 10, 14, 15, 14, 13, 16, 16), stickyRowsCount: 1 },
     { sheet: 'Par semaine', data: parSemaine, columns: largeurs(34, ...Array.from({ length: nbSemaines }, () => 16)), stickyColumnsCount: 1 },
     { sheet: 'Séances', data: lignesSeances, columns: largeurs(11, 8, 12, 10, 11, 8, 12), stickyRowsCount: 1 },
     { sheet: 'Programme', data: programme, columns: largeurs(10, 34, ...Array.from({ length: nbBlocs }, () => 16), 10, 80) },
