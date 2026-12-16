@@ -56,7 +56,7 @@ export function SeanceDetail({ seanceId }: { seanceId: string }) {
             {prevu && <p>Prévu : {exercices.get(prevu)?.nom ?? prevu}</p>}
             <ul class="series">
               {liste.map((s) => (
-                <li key={s.id}><span><strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps} · RPE {s.rpe}</span></li>
+                <li key={s.id}><span><strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps} · RPE {formatKg(s.rpe)}</span></li>
               ))}
             </ul>
           </div>

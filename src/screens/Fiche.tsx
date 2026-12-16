@@ -199,7 +199,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
               <div>
                 <span>La dernière fois</span>
                 <strong>{formatKg(precedenteSerie.charge)} kg × {precedenteSerie.reps}{unite}</strong>
-                <small>RPE {precedenteSerie.rpe}</small>
+                <small>RPE {formatKg(precedenteSerie.rpe)}</small>
               </div>
             )}
             {objectifSerie && (
@@ -245,7 +245,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
                     setRpe(s.rpe);
                   }}
                 >
-                  <strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps}{unite} · RPE {s.rpe}
+                  <strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps}{unite} · RPE {formatKg(s.rpe)}
                 </button>
                 <button type="button" aria-label={`Supprimer la série ${s.numero}`} onClick={async () => { await supprimerSerie(s.id); if (edition?.id === s.id) setEdition(null); await charger(false); }}><Icone nom="fermer" taille={18} /></button>
               </li>
