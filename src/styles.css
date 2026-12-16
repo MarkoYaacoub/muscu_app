@@ -11,6 +11,11 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+/* Pas de sélection de texte ni de menu « copier » à l'appui long : l'app se manipule comme une app native.
+   Les champs de saisie (recherche, consignes) restent sélectionnables. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; }
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 
