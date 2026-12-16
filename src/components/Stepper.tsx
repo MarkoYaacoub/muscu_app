@@ -1,3 +1,5 @@
+import { Icone } from './Icone';
+
 interface Props {
   label: string;
   unite?: string;
@@ -20,7 +22,7 @@ export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChang
         {unite && <span class="kicker light">{unite}</span>}
       </div>
       <div class="stepper">
-        <button type="button" aria-label={`${label} : moins`} onClick={() => onChange(borne(valeur - pas))}>−</button>
+        <button type="button" aria-label={`${label} : moins`} onClick={() => onChange(borne(valeur - pas))}><Icone nom="moins" taille={compact ? 20 : 24} epaisseur={3} /></button>
         <input
           type="number"
           inputMode="decimal"
@@ -32,7 +34,7 @@ export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChang
             onChange(Number.isFinite(v) ? borne(v) : 0);
           }}
         />
-        <button type="button" aria-label={`${label} : plus`} onClick={() => onChange(borne(valeur + pas))}>+</button>
+        <button type="button" aria-label={`${label} : plus`} onClick={() => onChange(borne(valeur + pas))}><Icone nom="plus" taille={compact ? 20 : 24} epaisseur={3} /></button>
       </div>
     </div>
   );

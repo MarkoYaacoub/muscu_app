@@ -259,3 +259,11 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 /* Accessibilité : contrastes ≥ 4,5:1 sur fond clair */
 .champ-tete .light, .carte:not(.sombre) .kicker.light { color: var(--muted); }
 .segment button { color: #4f4b43; }
+
+/* Icônes dessinées et centrage */
+.icone { display: block; flex-shrink: 0; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.icone.plein { fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.stepper button, .semaine-actuelle button, .fermer, .series button, .outils button { display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.action { display: inline-flex; align-items: center; gap: 6px; }
+/* Semaine en cours (case noire) : points des séances faites en citron, bien visibles */
+.case.actuelle .points i.on { background: var(--lime); }

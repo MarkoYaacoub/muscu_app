@@ -3,6 +3,7 @@ import { debloquerAudio } from '../alerte';
 import { urlImage } from '../catalogue';
 import { ChoixExercice } from '../components/ChoixExercice';
 import { Corps } from '../components/Corps';
+import { Icone } from '../components/Icone';
 import { Feuille } from '../components/Feuille';
 import { CarteRepos } from '../components/Repos';
 import { Stepper } from '../components/Stepper';
@@ -168,9 +169,9 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           </div>
         )}
         <div class="actions">
-          {(ex.visuel || ex.etapes.length > 0) && <button type="button" class="action" onClick={() => setFeuille('demo')}>▶ Démo</button>}
-          {seance.statut === 'en_cours' && <button type="button" class="action" onClick={() => setFeuille('remplacer')}>⇄ Remplacer</button>}
-          <button type="button" class="action" onClick={() => nav.ouvrir({ type: 'exercice', exerciceId: ex.id })}>↗ Progression</button>
+          {(ex.visuel || ex.etapes.length > 0) && <button type="button" class="action" onClick={() => setFeuille('demo')}><Icone nom="demo" taille={16} />Démo</button>}
+          {seance.statut === 'en_cours' && <button type="button" class="action" onClick={() => setFeuille('remplacer')}><Icone nom="remplacer" taille={16} epaisseur={2.2} />Remplacer</button>}
+          <button type="button" class="action" onClick={() => nav.ouvrir({ type: 'exercice', exerciceId: ex.id })}><Icone nom="progression" taille={16} epaisseur={2.2} />Progression</button>
         </div>
       </div>
 
@@ -226,7 +227,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
                 >
                   <strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps}{unite} · RPE {s.rpe}
                 </button>
-                <button type="button" aria-label={`Supprimer la série ${s.numero}`} onClick={async () => { await supprimerSerie(s.id); if (edition?.id === s.id) setEdition(null); await charger(false); }}>×</button>
+                <button type="button" aria-label={`Supprimer la série ${s.numero}`} onClick={async () => { await supprimerSerie(s.id); if (edition?.id === s.id) setEdition(null); await charger(false); }}><Icone nom="fermer" taille={18} /></button>
               </li>
             ))}
           </ul>

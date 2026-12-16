@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Icone } from '../components/Icone';
 import { db } from '../db';
 import { changerSemaineActuelle, nouveauCycle } from '../edition';
 import { genererExcel } from '../exportExcel';
@@ -67,9 +68,9 @@ export function Programme() {
           <span class="badge neutre">{infoSemaine(semaine).nomBloc}</span>
         </div>
         <div class="semaine-actuelle">
-          <button type="button" aria-label="Semaine précédente" onClick={() => semaineActuelle(semaine - 1)} disabled={semaine <= 1}>−</button>
+          <button type="button" aria-label="Semaine précédente" onClick={() => semaineActuelle(semaine - 1)} disabled={semaine <= 1}><Icone nom="moins" taille={24} epaisseur={3} /></button>
           <strong>S{semaine}<small> / {p.nbSemaines}</small></strong>
-          <button type="button" aria-label="Semaine suivante" onClick={() => semaineActuelle(semaine + 1)} disabled={semaine >= p.nbSemaines}>+</button>
+          <button type="button" aria-label="Semaine suivante" onClick={() => semaineActuelle(semaine + 1)} disabled={semaine >= p.nbSemaines}><Icone nom="plus" taille={24} epaisseur={3} /></button>
         </div>
         <p>Tu avais déjà commencé ce programme avant l’app ? Règle ici la semaine où tu en es : les séries et les reps suivent.</p>
       </div>

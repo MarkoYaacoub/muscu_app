@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ChoixExercice } from '../components/ChoixExercice';
+import { Icone } from '../components/Icone';
 import { Feuille, Puces } from '../components/Feuille';
 import { Stepper } from '../components/Stepper';
 import { db, lireReglages } from '../db';
@@ -50,12 +51,12 @@ export function Editeur({ modeleId }: { modeleId: string }) {
               {l.remplacement && <small>Remplace {l.exerciceBase.nom} pour tout le programme</small>}
             </button>
             <span class="outils">
-              <button type="button" aria-label="Monter" disabled={i === 0} onClick={async () => { await deplacerLigne(l.id, -1); await charger(); }}>↑</button>
-              <button type="button" aria-label="Descendre" disabled={i === lignes.length - 1} onClick={async () => { await deplacerLigne(l.id, 1); await charger(); }}>↓</button>
+              <button type="button" aria-label="Monter" disabled={i === 0} onClick={async () => { await deplacerLigne(l.id, -1); await charger(); }}><Icone nom="haut" taille={18} /></button>
+              <button type="button" aria-label="Descendre" disabled={i === lignes.length - 1} onClick={async () => { await deplacerLigne(l.id, 1); await charger(); }}><Icone nom="bas" taille={18} /></button>
               {aSupprimer === l.id ? (
                 <button type="button" class="danger" aria-label="Confirmer la suppression" onClick={async () => { await supprimerLigne(l.id); setASupprimer(''); await charger(); }}>OK ?</button>
               ) : (
-                <button type="button" aria-label={`Retirer ${l.exercice.nom}`} onClick={() => setASupprimer(l.id)}>×</button>
+                <button type="button" aria-label={`Retirer ${l.exercice.nom}`} onClick={() => setASupprimer(l.id)}><Icone nom="fermer" taille={18} /></button>
               )}
             </span>
           </div>

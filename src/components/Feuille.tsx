@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { Icone } from './Icone';
 
 /** Panneau qui monte du bas de l'écran (remplacement, démo, choix d'exercice). */
 export function Feuille({ titre, onClose, children }: { titre: string; onClose: () => void; children: ComponentChildren }) {
@@ -15,7 +16,7 @@ export function Feuille({ titre, onClose, children }: { titre: string; onClose: 
       <div class="feuille" role="dialog" aria-modal="true" aria-label={titre} onClick={(e) => e.stopPropagation()}>
         <div class="feuille-tete">
           <h2>{titre}</h2>
-          <button type="button" class="fermer" aria-label="Fermer" onClick={onClose}>×</button>
+          <button type="button" class="fermer" aria-label="Fermer" onClick={onClose}><Icone nom="fermer" taille={20} epaisseur={2.6} /></button>
         </div>
         <div class="feuille-corps">{children}</div>
       </div>
