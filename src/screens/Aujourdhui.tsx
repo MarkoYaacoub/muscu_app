@@ -4,7 +4,7 @@ import { infoSemaine, semaineCourante } from '../planning';
 import { ensureSeed } from '../seed';
 import type { SeanceRealisee } from '../types';
 
-export function Aujourdhui({ ouvrir }: { ouvrir: (seanceId: string) => void }) {
+export function Aujourdhui({ ouvrir, apercu }: { ouvrir: (seanceId: string) => void; apercu: (modeleId: string) => void }) {
   const [charge, setCharge] = useState<ProgrammeCharge | null | undefined>(undefined);
   const [faites, setFaites] = useState<SeanceRealisee[]>([]);
   const [erreur, setErreur] = useState('');
@@ -80,7 +80,7 @@ export function Aujourdhui({ ouvrir }: { ouvrir: (seanceId: string) => void }) {
           {charge.seances.map((s) => {
             const st = statut(s.modele.id);
             return (
-              <button key={s.modele.id} type="button" class="ligne-seance" onClick={() => lancer(s.modele.id)}>
+              <button key={s.modele.id} type="button" class="ligne-seance" onClick={() => apercu(s.modele.id)}>
                 <span>
                   <strong>{s.modele.nom}</strong>
                   <small>{s.lignes.length} exercices</small>

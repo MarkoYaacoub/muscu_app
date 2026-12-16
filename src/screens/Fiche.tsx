@@ -12,11 +12,14 @@ interface Props {
   series: SerieRealisee[];
   onChange: () => Promise<void>;
   onBack: () => void;
+  onSuivant: () => void;
+  /** Nom de l'exercice suivant à faire, ou undefined s'il n'en reste plus. */
+  suivant?: string;
 }
 
 const resume = (s: SerieRealisee, unite: string) => `${s.charge} kg × ${s.reps}${unite}`;
 
-export function Fiche({ ligne, seance, info, series, onChange, onBack }: Props) {
+export function Fiche({ ligne, seance, info, series, onChange, onBack, onSuivant, suivant }: Props) {
   const enSecondes = ligne.unite === 'secondes';
   const unite = enSecondes ? ' s' : '';
   const c = cible(ligne, info);
@@ -26,6 +29,7 @@ export function Fiche({ ligne, seance, info, series, onChange, onBack }: Props) 
   const [reps, setReps] = useState(c.repsMin);
   const [rpe, setRpe] = useState(rpeParDefaut(info));
   const [enregistre, setEnregistre] = useState(false);
+  const [enPlus, setEnPlus] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -43,10 +47,12 @@ export function Fiche({ ligne, seance, info, series, onChange, onBack }: Props) 
 
   const numero = series.length + 1;
   const complet = series.length >= c.series;
+  const saisieOuverte = !complet || enPlus;
 
   async function valider() {
     await ajouterSerie({ seanceId: seance.id, exerciceId: ligne.exerciceId, numero, charge, reps, rpe });
     await onChange();
+    setEnPlus(false);
     setEnregistre(true);
     setTimeout(() => setEnregistre(false), 900);
   }
@@ -61,7 +67,10 @@ export function Fiche({ ligne, seance, info, series, onChange, onBack }: Props) 
 
   return (
     <main class="avec-barre">
-      <button type="button" class="retour" onClick={onBack}>← La séance</button>
+      <div class="haut">
+        <button type="button" class="retour" onClick={onBack}>← La séance</button>
+        <button type="button" class="retour" onClick={onSuivant}>{suivant ? 'Suivant →' : 'Terminer →'}</button>
+      </div>
       <div class="pad">
         <div class="kicker">{ligne.exercice.muscleCible}{ligne.superset ? ' · superset' : ''}</div>
         <h1 class="titre petit">{ligne.exercice.nom}</h1>
@@ -79,10 +88,15 @@ export function Fiche({ ligne, seance, info, series, onChange, onBack }: Props) 
       </div>
 
       <div class="carte">
-        <div class="kicker">{complet ? `Série bonus ${numero}` : `Série ${numero} sur ${c.series}`}</div>
+        <div class="kicker">{complet ? (enPlus ? `Série en plus (${numero})` : `${c.series} séries faites ✓`) : `Série ${numero} sur ${c.series}`}</div>
+        {saisieOuverte && (<>
         <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={pasCharge} onChange={setCharge} />
         <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} />
         <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={0.5} min={1} max={10} onChange={setRpe} />
+        </>)}
+        {!saisieOuverte && (
+          <button type="button" class="btn fantome" onClick={() => setEnPlus(true)}>Ajouter une série en plus</button>
+        )}
       </div>
 
       {series.length > 0 && (
@@ -105,9 +119,15 @@ export function Fiche({ ligne, seance, info, series, onChange, onBack }: Props) 
       </div>
 
       <div class="barre-bas">
-        <button type="button" class={`btn ${enregistre ? 'orange' : 'lime'}`} onClick={valider}>
-          {enregistre ? 'Série enregistrée ✓' : `Valider la série ${numero}`}
-        </button>
+        {saisieOuverte ? (
+          <button type="button" class={`btn ${enregistre ? 'orange' : 'lime'}`} onClick={valider}>
+            {enregistre ? 'Série enregistrée ✓' : `Valider la série ${numero}`}
+          </button>
+        ) : (
+          <button type="button" class="btn lime" onClick={onSuivant}>
+            {suivant ? `Suivant : ${suivant} →` : 'Terminer la séance →'}
+          </button>
+        )}
       </div>
     </main>
   );

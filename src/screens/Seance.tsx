@@ -34,6 +34,9 @@ export function Seance({ seanceId, onClose }: { seanceId: string; onClose: () =>
   const seriesDe = (exerciceId: string) => series.filter((s) => s.exerciceId === exerciceId);
 
   if (ouverte) {
+    const i = bloc.lignes.findIndex((l) => l.id === ouverte.id);
+    const apres = [...bloc.lignes.slice(i + 1), ...bloc.lignes.slice(0, i)];
+    const suivante = apres.find((l) => seriesDe(l.exerciceId).length < cible(l, info).series);
     return (
       <Fiche
         ligne={ouverte}
@@ -42,6 +45,12 @@ export function Seance({ seanceId, onClose }: { seanceId: string; onClose: () =>
         series={seriesDe(ouverte.exerciceId)}
         onChange={rafraichir}
         onBack={() => setOuverte(null)}
+        suivant={suivante?.exercice.nom}
+        onSuivant={() => {
+          setOuverte(suivante ?? null);
+          if (!suivante) setFin(true);
+          window.scrollTo(0, 0);
+        }}
       />
     );
   }
