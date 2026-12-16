@@ -213,9 +213,9 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         )}
         {saisieOuverte && (
           <>
-            <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle />
-            <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} />
-            <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={0.5} min={1} max={10} onChange={setRpe} />
+            <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle clavier={false} />
+            <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} clavier={false} />
+            <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={0.5} min={1} max={10} onChange={setRpe} clavier={false} />
           </>
         )}
         {edition && <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler la correction</button>}
