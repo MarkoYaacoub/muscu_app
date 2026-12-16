@@ -1,3 +1,4 @@
+import { Marque, Nom } from '../components/Logo';
 import { useEffect, useState } from 'preact/hooks';
 import { Interrupteur, Puces } from '../components/Feuille';
 import { Stepper } from '../components/Stepper';
@@ -129,6 +130,14 @@ export function Reglages() {
       </div>
 
       {message && <div class="bandeau">{message}</div>}
+
+      <div class="carte sombre a-propos">
+        <div class="logo-ligne">
+          <Marque taille={56} />
+          <Nom hauteur={22} />
+        </div>
+        <p>Une rep de plus, chaque séance.</p>
+      </div>
 
       <div class="carte">
         <div class="kicker">À propos</div>

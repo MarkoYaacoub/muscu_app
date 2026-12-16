@@ -18,7 +18,7 @@ export default defineConfig({
       // n'est jamais rechargée de force : elle sert au lancement suivant, jamais au milieu d'une séance.
       // (Avec une attente classique, iOS ne fermant presque jamais l'app, la mise à jour restait bloquée.)
       registerType: 'prompt',
-      includeAssets: ['icons/apple-touch-icon.png'],
+      includeAssets: ['icons/apple-touch-icon.png', 'icons/logo.svg'],
       manifest: {
         name: '1more',
         short_name: '1more',
@@ -27,7 +27,7 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: './',
         scope: './',
-        background_color: '#ECE8DF',
+        background_color: '#14130F',
         theme_color: '#ECE8DF',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

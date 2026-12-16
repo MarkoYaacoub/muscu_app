@@ -360,3 +360,8 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .tours button.on { background: rgba(255, 74, 28, .12); border-color: var(--orange, #ff4a1c); }
 .tours .vide { color: var(--muted); padding: 0 6px; }
 .deux-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Logo */
+.logo-marque, .logo-nom { display: block; color: var(--paper); --logo-accent: var(--lime); }
+.logo-ligne { display: flex; align-items: center; gap: 14px; }
+.carte.a-propos p { margin: 10px 0 0; color: var(--mutedl); font-size: 14px; }
