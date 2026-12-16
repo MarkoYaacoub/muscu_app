@@ -167,6 +167,11 @@ describe('remplacement, édition, sauvegarde et export', () => {
     expect(classeur.map((f) => f.sheet)).toEqual(['Séries', 'Récap', 'Par semaine', 'Séances', 'Programme']);
     const donnees = (f: (typeof classeur)[number]) => (f as { data: unknown[][] }).data;
     expect(donnees(classeur[0]!)).toHaveLength(3);
+    // L'app parle en RIR : la colonne d'effort est le RIR (10 − RPE stocké)
+    const series = donnees(classeur[0]!) as { value?: unknown }[][];
+    const col = series[0]!.findIndex((c) => c.value === 'RIR');
+    expect(col).toBeGreaterThan(0);
+    expect(series.slice(1).map((l) => l[col]?.value)).toEqual([2, 1.5]);
     expect(donnees(classeur[1]!)).toHaveLength(2);
     expect(JSON.stringify(donnees(classeur[2]!))).toContain('85 × 7 · 87,5 × 6');
     expect(donnees(classeur[4]!)).toHaveLength(40);

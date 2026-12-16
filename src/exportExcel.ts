@@ -1,7 +1,7 @@
 // Export Excel de fin de programme (US27, US29) : une ligne par série, un récap, une vue par semaine.
 import type { Row, Sheet } from 'write-excel-file/browser';
 import { db, type MuscuDB } from './db';
-import { resumeBlocs } from './planning';
+import { resumeBlocs, rirDeRpe } from './planning';
 import { chargerProgramme, type ProgrammeCharge } from './repo';
 import { e1rm, parSeance, records } from './stats';
 import type { Exercice, SeanceRealisee, SerieRealisee } from './types';
@@ -39,7 +39,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
 
   // 1. Une ligne par série.
   const lignesSeries: Row[] = [
-    ['Date', 'Semaine', 'Séance', 'Exercice', 'Exercice prévu', 'Muscle', 'Série', 'Charge (kg)', 'Reps', 'RPE', '1RM estimé (kg)', 'Cardio (min)', 'Appareil'].map(titre),
+    ['Date', 'Semaine', 'Séance', 'Exercice', 'Exercice prévu', 'Muscle', 'Série', 'Charge (kg)', 'Reps', 'RIR', '1RM estimé (kg)', 'Cardio (min)', 'Appareil', 'Effort cardio (/10)'].map(titre),
     ...series.map((s): Row => {
       const seance = seances.get(s.seanceRealiseeId)!;
       const cardio = estCardio(s.exerciceId);
@@ -53,10 +53,11 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
         nombre(s.numero, '0'),
         cardio ? null : nombre(s.charge),
         cardio ? null : nombre(s.reps, '0'),
-        nombre(s.rpe),
+        cardio ? null : nombre(rirDeRpe(s.rpe)),
         cardio ? null : nombre(e1rm(s.charge, s.reps), '0.0'),
         cardio ? nombre(s.reps, '0') : null,
         s.appareil ?? null,
+        cardio ? nombre(s.rpe) : null,
       ];
     }),
   ];
@@ -153,7 +154,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
 
   const largeurs = (...w: number[]) => w.map((width) => ({ width }));
   return [
-    { sheet: 'Séries', data: lignesSeries, columns: largeurs(11, 8, 10, 34, 28, 12, 6, 11, 6, 6, 14, 12, 16), stickyRowsCount: 1 },
+    { sheet: 'Séries', data: lignesSeries, columns: largeurs(11, 8, 10, 34, 28, 12, 6, 11, 6, 6, 14, 12, 16, 16), stickyRowsCount: 1 },
     { sheet: 'Récap', data: recap, columns: largeurs(34, 12, 9, 8, 14, 10, 14, 15, 14, 13, 16, 16), stickyRowsCount: 1 },
     { sheet: 'Par semaine', data: parSemaine, columns: largeurs(34, ...Array.from({ length: nbSemaines }, () => 16)), stickyColumnsCount: 1 },
     { sheet: 'Séances', data: lignesSeances, columns: largeurs(11, 8, 12, 10, 11, 8, 12), stickyRowsCount: 1 },

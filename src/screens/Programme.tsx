@@ -163,7 +163,7 @@ export function Programme() {
 
       <div class="carte">
         <div class="kicker">Export Excel</div>
-        <p>Toutes tes séries (date, exercice, charge, reps, RPE), un récap par exercice et une vue semaine par semaine comme ton tableur.</p>
+        <p>Toutes tes séries (date, exercice, charge, reps, RIR), un récap par exercice et une vue semaine par semaine comme ton tableur.</p>
         <button type="button" class="btn lime" onClick={exporter}>Exporter en Excel</button>
         {message && <p class="message">{message}</p>}
       </div>

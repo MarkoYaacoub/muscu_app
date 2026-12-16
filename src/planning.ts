@@ -85,6 +85,14 @@ export function libelleCible(ligne: LigneModele, info: InfoSemaine): string {
   return `${c.series}×${c.repsMin}-${c.repsMax}${unite}${cote}`;
 }
 
+/**
+ * L'app ne parle qu'en RIR (reps en réserve : 0 = échec). La base garde l'équivalent
+ * RPE (10 − RIR) dans le champ `rpe`, pour rester compatible avec les séances et
+ * sauvegardes déjà enregistrées et avec la logique de progression.
+ */
+export const rirDeRpe = (rpe: number): number => 10 - rpe;
+export const rpeDeRir = (rir: number): number => 10 - rir;
+
 /** RPE conseillé par défaut : 10 moins le RIR de la semaine (premier chiffre). */
 export function rpeParDefaut(info: InfoSemaine): number {
   const rir = Number.parseInt(info.rirComposes, 10);

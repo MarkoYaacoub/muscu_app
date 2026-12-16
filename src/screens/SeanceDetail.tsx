@@ -1,3 +1,4 @@
+import { rirDeRpe } from '../planning';
 import { useEffect, useState } from 'preact/hooks';
 import { db } from '../db';
 import { useNav } from '../nav';
@@ -56,7 +57,14 @@ export function SeanceDetail({ seanceId }: { seanceId: string }) {
             {prevu && <p>Prévu : {exercices.get(prevu)?.nom ?? prevu}</p>}
             <ul class="series">
               {liste.map((s) => (
-                <li key={s.id}><span><strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps} · RPE {formatKg(s.rpe)}</span></li>
+                <li key={s.id}>
+                  <span>
+                    <strong>{ex?.muscleCible === 'Cardio' ? 'Cardio' : `Série ${s.numero}`}</strong>{' '}
+                    {ex?.muscleCible === 'Cardio'
+                      ? `${s.reps} min${s.appareil ? ` · ${s.appareil}` : ''} · effort ${formatKg(s.rpe)}/10`
+                      : `${formatKg(s.charge)} kg × ${s.reps} · RIR ${formatKg(rirDeRpe(s.rpe))}`}
+                  </span>
+                </li>
               ))}
             </ul>
           </div>

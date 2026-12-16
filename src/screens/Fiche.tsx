@@ -9,7 +9,7 @@ import { CarteRepos } from '../components/Repos';
 import { Stepper } from '../components/Stepper';
 import { db, lireReglages, REGLAGES_PAR_DEFAUT } from '../db';
 import { useNav } from '../nav';
-import { cible, infoSemaine, libelleCible, rpeParDefaut } from '../planning';
+import { cible, infoSemaine, libelleCible, rirDeRpe, rpeDeRir, rpeParDefaut } from '../planning';
 import { arreterRepos, lancerRepos } from '../repos';
 import {
   ajouterSerie,
@@ -80,7 +80,8 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     setReps(prochaine?.reps ?? ref[miennes.length]?.reps ?? derniere?.reps ?? c.repsMin);
     const cardio = ligne.unite === 'cardio';
     if (cardio) setReps(c.repsMin);
-    setRpe(Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeParDefaut(info))));
+    const depart = Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeParDefaut(info)));
+    setRpe(cardio ? depart : Math.min(10, Math.max(4, depart))); // RIR 0 à 6
     setAppareil(derniere?.appareil ?? ref[0]?.appareil ?? ligne.options?.[0] ?? '');
   }
 
@@ -97,7 +98,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const enSecondes = ligne.unite === 'secondes';
   const cardio = ligne.unite === 'cardio';
   const unite = enSecondes ? ' s' : '';
-  const resumeCardio = (s: SerieRealisee) => `${s.reps} min${s.appareil ? ` · ${s.appareil}` : ''} · effort ${formatKg(s.rpe)}`;
+  const resumeCardio = (s: SerieRealisee) => `${s.reps} min${s.appareil ? ` · ${s.appareil}` : ''} · effort ${formatKg(s.rpe)}/10`;
   const numero = series.length + 1;
   const complet = series.length >= c.series;
   const saisieOuverte = !complet || enPlus || edition !== null;
@@ -205,7 +206,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           </div>
         )}
         {enPlateau && (
-          <p class="conseil">Plateau : 3 séances sans progrès sur cet exercice. Garde la charge et soigne l’effort (RPE). Si ça dure, change de variante au prochain bloc.</p>
+          <p class="conseil">Plateau : 3 séances sans progrès sur cet exercice. Garde la charge et respecte le RIR visé. Si ça dure, change de variante au prochain bloc.</p>
         )}
       </div>
 
@@ -221,7 +222,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
               <div>
                 <span>La dernière fois</span>
                 <strong>{cardio ? `${precedenteSerie.reps} min${precedenteSerie.appareil ? ` · ${precedenteSerie.appareil}` : ''}` : `${formatKg(precedenteSerie.charge)} kg × ${precedenteSerie.reps}${unite}`}</strong>
-                <small>RPE {formatKg(precedenteSerie.rpe)}</small>
+                <small>{cardio ? `effort ${formatKg(precedenteSerie.rpe)}/10` : `RIR ${formatKg(rirDeRpe(precedenteSerie.rpe))}`}</small>
               </div>
             )}
             {objectifSerie && (
@@ -242,7 +243,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
               </>
             )}
             <Stepper label="Durée" unite="min" valeur={reps} pas={1} min={1} max={240} onChange={setReps} clavier={false} />
-            <Stepper label="Effort" unite="zone 2 ≈ 3-4" valeur={rpe} pas={1} min={1} max={10} onChange={setRpe} clavier={false} />
+            <Stepper label="Effort /10" unite="zone 2 ≈ 3-4" valeur={rpe} pas={1} min={1} max={10} onChange={setRpe} clavier={false} />
             <button type="button" class="btn fantome" onClick={() => lancerRepos(reps * 60, ex.nom, 'cardio')}>Lancer un chrono de {reps} min</button>
           </>
         )}
@@ -250,7 +251,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           <>
             <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle clavier={false} />
             <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} clavier={false} />
-            <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={1} min={1} max={10} onChange={setRpe} clavier={false} />
+            <Stepper label="RIR" unite="reps en réserve · 0 = échec" valeur={rirDeRpe(rpe)} pas={1} min={0} max={6} onChange={(v) => setRpe(rpeDeRir(v))} clavier={false} />
           </>
         )}
         {edition && <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler la correction</button>}
@@ -281,7 +282,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
                     if (s.appareil) setAppareil(s.appareil);
                   }}
                 >
-                  <strong>{cardio ? (series.length > 1 ? `Bloc ${s.numero}` : 'Fait') : `Série ${s.numero}`}</strong> {cardio ? resumeCardio(s) : `${formatKg(s.charge)} kg × ${s.reps}${unite} · RPE ${formatKg(s.rpe)}`}
+                  <strong>{cardio ? (series.length > 1 ? `Bloc ${s.numero}` : 'Fait') : `Série ${s.numero}`}</strong> {cardio ? resumeCardio(s) : `${formatKg(s.charge)} kg × ${s.reps}${unite} · RIR ${formatKg(rirDeRpe(s.rpe))}`}
                 </button>
                 <button type="button" aria-label={`Supprimer la série ${s.numero}`} onClick={async () => { await supprimerSerie(s.id); if (edition?.id === s.id) setEdition(null); await charger(false); }}><Icone nom="fermer" taille={18} /></button>
               </li>
