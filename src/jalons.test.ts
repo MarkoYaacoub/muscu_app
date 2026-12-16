@@ -5,10 +5,10 @@ import { MuscuDB } from './db';
 import { ajouterLigne, changerExercice, changerSemaineActuelle, deplacerLigne, libelleRepos, nouveauCycle, supprimerLigne } from './edition';
 import { construireClasseur, donneesExport, resumeSeries } from './exportExcel';
 import { semaineCourante } from './planning';
-import { ajouterSerie, chargerProgramme, demarrerSeance, lignesDeSeance, remplacer, seriesDeLigne, seriesDeSeance, supprimerSerie } from './repo';
+import { ajouterSerie, chargerProgramme, demarrerSeance, lignesDeSeance, referenceExercice, remplacer, seriesDeLigne, seriesDeSeance, supprimerSerie } from './repo';
 import { creerSauvegarde, lireSauvegarde, restaurer } from './sauvegarde';
 import { ensureSeed } from './seed';
-import { e1rm, parSeance, parSemaine, records, recordsBattus, suggestion } from './stats';
+import { e1rm, objectifs, parSeance, parSemaine, plateau, records, recordsBattus, suggestion } from './stats';
 import type { Exercice, SerieRealisee } from './types';
 
 const serie = (p: Partial<SerieRealisee>): SerieRealisee => ({ id: Math.random().toString(), seanceRealiseeId: 's1', exerciceId: 'ex', numero: 1, charge: 80, reps: 8, rpe: 8, horodatage: 1, ...p });
@@ -170,5 +170,48 @@ describe('remplacement, édition, sauvegarde et export', () => {
     expect(donnees(classeur[1]!)).toHaveLength(2);
     expect(JSON.stringify(donnees(classeur[2]!))).toContain('85 × 7 · 87,5 × 6');
     expect(donnees(classeur[4]!)).toHaveLength(37);
+  });
+});
+
+describe('objectifs par série', () => {
+  const c = { series: 3, repsMin: 6, repsMax: 10 };
+  const prec = (reps: number[], charge = 80, rpe = 8) => reps.map((r, i) => serie({ numero: i + 1, charge, reps: r, rpe }));
+
+  it('vise une rep de plus sur chaque série, à la même charge', () => {
+    const o = objectifs(prec([10, 9, 8]), c, 8, 2.5, false)!;
+    expect(o.series.map((s) => `${s.charge}x${s.reps}`)).toEqual(['80x10', '80x10', '80x9']);
+    expect(o.series[1]!.precedente?.reps).toBe(9);
+  });
+
+  it('monte d’un cran quand toute la fourchette est faite, et repart du bas', () => {
+    expect(objectifs(prec([10, 10, 10]), c, 8, 2.5, false)!.series.map((s) => `${s.charge}x${s.reps}`)).toEqual(['82.5x6', '82.5x6', '82.5x6']);
+    // Trop dur (RPE 10) : pas de montée, et pas de rep en plus sur la série à l'échec.
+    expect(objectifs(prec([10, 10, 10], 80, 10), c, 8, 2.5, false)!.series.map((s) => s.reps)).toEqual([10, 10, 10]);
+  });
+
+  it('allège de 10 % en semaine de décharge', () => {
+    expect(objectifs(prec([10, 9, 8]), c, 6, 2.5, true)!.series[0]).toMatchObject({ charge: 72.5, reps: 6 });
+  });
+
+  it('repère un plateau après 3 séances sans progrès', () => {
+    const pts = (v: number[]) => v.map((e, i) => ({ seanceId: `${i}`, date: '', horodatage: i, chargeMax: 0, repsAChargeMax: 0, volume: 0, e1rmMax: e, repsMax: 0, repsTotal: 0, series: [] }));
+    expect(plateau(pts([100, 104, 102, 103, 104]))).toBe(true);
+    expect(plateau(pts([100, 102, 101, 103]))).toBe(false);
+    expect(plateau(pts([100, 101]))).toBe(false);
+  });
+});
+
+describe('séance de référence', () => {
+  it('saute les semaines de décharge', async () => {
+    const base = new MuscuDB(`test-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    const s3 = await demarrerSeance('prog-1', 'sm-lower-a', 3, base);
+    await ajouterSerie({ seanceId: s3.id, exerciceId: 'ex-squat-barre', numero: 1, charge: 90, reps: 8, rpe: 8 }, base);
+    await new Promise((r) => setTimeout(r, 5));
+    const s4 = await demarrerSeance('prog-1', 'sm-lower-a', 4, base);
+    await ajouterSerie({ seanceId: s4.id, exerciceId: 'ex-squat-barre', numero: 1, charge: 80, reps: 6, rpe: 6 }, base);
+    const s5 = await demarrerSeance('prog-1', 'sm-lower-a', 5, base);
+    expect((await referenceExercice('ex-squat-barre', s5.id, base)).map((s) => s.charge)).toEqual([90]);
   });
 });

@@ -163,3 +163,69 @@ export function recordsBattus(seanceSeries: SerieRealisee[], anterieures: SerieR
 
 export const arrondir = (v: number) => Math.round(v * 100) / 100;
 export const formatKg = (v: number) => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
+
+export interface ObjectifSerie {
+  numero: number;
+  charge: number;
+  reps: number;
+  precedente?: SerieRealisee; // la même série, la dernière fois
+}
+
+export interface Objectifs {
+  series: ObjectifSerie[];
+  raison: string;
+}
+
+const auPas = (v: number, pas: number) => Math.max(0, Math.round(v / pas) * pas);
+
+/**
+ * Objectif de chaque série (double progression), à partir de la dernière séance « normale » de l'exercice.
+ * - Toutes les séries au haut de la fourchette, sans dépasser l'effort visé : + un cran de charge, on repart du bas.
+ * - Sinon : même charge que la même série la dernière fois, une rep de plus (sauf si elle était à l'échec).
+ * - Semaine de décharge : charge -10 %, bas de fourchette.
+ */
+export function objectifs(
+  precedentes: SerieRealisee[],
+  cible: { series: number; repsMin: number; repsMax: number },
+  rpeCible: number,
+  pas: number,
+  decharge: boolean,
+): Objectifs | undefined {
+  if (precedentes.length === 0) return undefined;
+  const triees = [...precedentes].sort((a, b) => a.numero - b.numero);
+  const top = Math.max(...triees.map((s) => s.charge));
+  const travail = triees.filter((s) => s.charge === top);
+  const deLaSerie = (n: number) => triees[n - 1] ?? triees.at(-1)!;
+  const numeros = Array.from({ length: cible.series }, (_, i) => i + 1);
+
+  if (decharge) {
+    const charge = top > 0 ? auPas(top * 0.9, pas) : 0;
+    return {
+      series: numeros.map((numero) => ({ numero, charge, reps: cible.repsMin, precedente: deLaSerie(numero) })),
+      raison: 'Semaine de décharge : charge -10 % et 4 reps en réserve, pour récupérer',
+    };
+  }
+  const fourchetteFaite = travail.every((s) => s.reps >= cible.repsMax) && Math.max(...travail.map((s) => s.rpe)) <= rpeCible + 0.5;
+  if (top > 0 && fourchetteFaite && travail.length >= Math.min(cible.series, triees.length)) {
+    return {
+      series: numeros.map((numero) => ({ numero, charge: arrondir(top + pas), reps: cible.repsMin, precedente: deLaSerie(numero) })),
+      raison: `Haut de fourchette atteint partout la dernière fois : +${formatKg(pas)} kg et tu repars à ${cible.repsMin} reps`,
+    };
+  }
+  return {
+    series: numeros.map((numero) => {
+      const p = deLaSerie(numero);
+      const reps = p.rpe >= 10 ? Math.max(cible.repsMin, p.reps) : Math.min(cible.repsMax, Math.max(cible.repsMin, p.reps + 1));
+      return { numero, charge: p.charge, reps, precedente: triees[numero - 1] };
+    }),
+    raison: `Même charge, une rep de plus par série jusqu’à ${cible.repsMax} reps partout`,
+  };
+}
+
+/** Plateau : le meilleur 1RM estimé des n dernières séances ne dépasse pas celui d'avant. */
+export function plateau(points: PointSeance[], n = 3): boolean {
+  if (points.length < n + 1) return false;
+  const avant = Math.max(...points.slice(0, -n).map((p) => p.e1rmMax));
+  const recent = Math.max(...points.slice(-n).map((p) => p.e1rmMax));
+  return avant > 0 && recent <= avant;
+}

@@ -170,6 +170,18 @@ export async function dernieresSeries(exerciceId: string, seanceCouranteId: stri
   return autres.filter((s) => s.seanceRealiseeId === derniere).sort((a, b) => a.numero - b.numero);
 }
 
+/**
+ * Séries de la dernière séance de référence de l'exercice (hors séance courante).
+ * Les semaines de décharge sont sautées : on progresse à partir de la dernière vraie séance.
+ */
+export async function referenceExercice(exerciceId: string, seanceCouranteId: string, base: MuscuDB = db): Promise<SerieRealisee[]> {
+  const toutes = (await seriesExercice(exerciceId, base)).filter((s) => s.seanceRealiseeId !== seanceCouranteId);
+  const seances = new Map((await base.seancesRealisees.bulkGet([...new Set(toutes.map((s) => s.seanceRealiseeId))])).flatMap((x) => (x ? [[x.id, x] as const] : [])));
+  const ordre = [...new Set([...toutes].sort((a, b) => b.horodatage - a.horodatage).map((s) => s.seanceRealiseeId))];
+  const choisie = ordre.find((id) => (seances.get(id)?.semaine ?? 1) % 4 !== 0) ?? ordre[0];
+  return toutes.filter((s) => s.seanceRealiseeId === choisie).sort((a, b) => a.numero - b.numero);
+}
+
 export function seriesExercice(exerciceId: string, base: MuscuDB = db): Promise<SerieRealisee[]> {
   return base.seriesRealisees.where('[exerciceId+horodatage]').between([exerciceId, 0], [exerciceId, Infinity]).toArray();
 }

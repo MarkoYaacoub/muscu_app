@@ -267,3 +267,15 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .action { display: inline-flex; align-items: center; gap: 6px; }
 /* Semaine en cours (case noire) : points des séances faites en citron, bien visibles */
 .case.actuelle .points i.on { background: var(--lime); }
+
+/* Repères de la série : la dernière fois, et ce qu'il faut viser */
+.reperes { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reperes > div, .reperes .vise { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 16px; background: rgba(20, 19, 15, .06); text-align: left; }
+.reperes .vise { border: 0; background: var(--lime); color: var(--ink); font: inherit; }
+.reperes span { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.reperes .vise span { color: var(--ink); opacity: .7; }
+.reperes strong { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.reperes > :only-child { grid-column: 1 / -1; }
+.raison { margin: 8px 2px 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.reperes small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.reperes .vise small { color: var(--ink); opacity: .65; }

@@ -13,16 +13,17 @@ import { cible, infoSemaine, libelleCible, rpeParDefaut } from '../planning';
 import { arreterRepos, lancerRepos } from '../repos';
 import {
   ajouterSerie,
-  dernieresSeries,
   lignesDeSeance,
   modifierSerie,
+  referenceExercice,
   remplacer,
   seriesDeLigne,
   seriesDeSeance,
+  seriesExercice,
   supprimerSerie,
   type LigneAvecExercice,
 } from '../repo';
-import { formatKg, suggestion, type Suggestion } from '../stats';
+import { formatKg, objectifs, parSeance, plateau, type Objectifs } from '../stats';
 import type { Exercice, Reglages, SeanceRealisee, SerieRealisee } from '../types';
 import { useEcranAllume } from './Seance';
 
@@ -33,7 +34,8 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const [toutes, setToutes] = useState<SerieRealisee[]>([]);
   const [precedentes, setPrecedentes] = useState<SerieRealisee[]>([]);
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
-  const [conseil, setConseil] = useState<Suggestion>();
+  const [obj, setObj] = useState<Objectifs>();
+  const [enPlateau, setEnPlateau] = useState(false);
   const [charge, setCharge] = useState(0);
   const [reps, setReps] = useState(8);
   const [rpe, setRpe] = useState(8);
@@ -56,29 +58,24 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     setToutes(series);
     setReglages(r);
     if (!ligne) return;
-    const prec = await dernieresSeries(ligne.exercice.id, s.id);
-    setPrecedentes(prec);
+    const ref = await referenceExercice(ligne.exercice.id, s.id);
+    setPrecedentes(ref);
     const info = infoSemaine(s.semaine);
     const c = cible(ligne, info);
-    const sug = ligne.unite === 'reps' ? suggestion(prec, c.repsMin, c.repsMax, rpeParDefaut(info), r.pasCharge) : undefined;
-    setConseil(sug);
+    const o = ligne.unite === 'reps' ? objectifs(ref, c, rpeParDefaut(info), r.pasCharge, info.decharge) : undefined;
+    setObj(o);
+    // Plateau : calculé sur les vraies séances (hors décharge) de cet exercice.
+    const historiqueEx = (await seriesExercice(ligne.exercice.id)).filter((x) => x.seanceRealiseeId !== s.id);
+    const seancesEx = new Map((await db.seancesRealisees.bulkGet([...new Set(historiqueEx.map((x) => x.seanceRealiseeId))])).flatMap((x) => (x ? [[x.id, x] as const] : [])));
+    setEnPlateau(plateau(parSeance(historiqueEx, seancesEx).filter((p) => (p.semaine ?? 1) % 4 !== 0)));
     if (!prefill) return;
+    // Préremplissage : la charge de ta série précédente (si tu l'as changée, on la garde), les reps à viser pour cette série.
     const miennes = seriesDeLigne(series, ligne);
     const derniere = miennes.at(-1);
-    if (derniere) {
-      setCharge(derniere.charge);
-      setReps(derniere.reps);
-      setRpe(derniere.rpe);
-    } else if (sug) {
-      setCharge(sug.charge);
-      setReps(sug.reps);
-      setRpe(rpeParDefaut(info));
-    } else {
-      const ref = prec[0];
-      setCharge(ref?.charge ?? 0);
-      setReps(ref?.reps ?? c.repsMin);
-      setRpe(rpeParDefaut(info));
-    }
+    const prochaine = o?.series[miennes.length];
+    setCharge(derniere?.charge ?? prochaine?.charge ?? ref[miennes.length]?.charge ?? ref[0]?.charge ?? 0);
+    setReps(prochaine?.reps ?? ref[miennes.length]?.reps ?? derniere?.reps ?? c.repsMin);
+    setRpe(derniere?.rpe ?? rpeParDefaut(info));
   }
 
   useEffect(() => {
@@ -96,6 +93,8 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const numero = series.length + 1;
   const complet = series.length >= c.series;
   const saisieOuverte = !complet || enPlus || edition !== null;
+  const objectifSerie = obj?.series[numero - 1];
+  const precedenteSerie = objectifSerie?.precedente ?? precedentes[numero - 1];
   const faitesDe = (l: LigneAvecExercice) => seriesDeLigne(toutes, l).length;
   const ex = ligne.exercice;
 
@@ -141,7 +140,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       setEnchainer(null);
       if (reglages.chronoAuto) lancerRepos(ligne!.reposSec || reglages.reposSec, ex.nom);
     }
-    await charger(false);
+    await charger(true);
   }
 
   async function choisirRemplacant(e: Exercice) {
@@ -190,14 +189,34 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           <div><strong>{info.rirComposes}</strong><span>RIR visé</span></div>
           <div><strong>{ligne.reposLabel}</strong><span>repos</span></div>
         </div>
-        {precedentes.length > 0 && <p>Dernière fois : {precedentes.map((s) => `${formatKg(s.charge)}×${s.reps}`).join(' · ')}</p>}
-        {conseil && series.length === 0 && <p class="conseil">Objectif du jour : {formatKg(conseil.charge)} kg × {conseil.reps}. {conseil.raison}.</p>}
+        {enPlateau && (
+          <p class="conseil">Plateau : 3 séances sans progrès sur cet exercice. Garde la charge et soigne l’effort (RPE). Si ça dure, change de variante au prochain bloc.</p>
+        )}
       </div>
 
       <div class="carte">
         <div class="kicker">
           {edition ? `Correction de la série ${edition.numero}` : complet ? (enPlus ? `Série en plus (${numero})` : `${c.series} séries faites ✓`) : `Série ${numero} sur ${c.series}`}
         </div>
+        {saisieOuverte && !edition && (precedenteSerie || objectifSerie) && (
+          <div class="reperes">
+            {precedenteSerie && (
+              <div>
+                <span>La dernière fois</span>
+                <strong>{formatKg(precedenteSerie.charge)} kg × {precedenteSerie.reps}{unite}</strong>
+                <small>RPE {precedenteSerie.rpe}</small>
+              </div>
+            )}
+            {objectifSerie && (
+              <button type="button" class="vise" onClick={() => { setCharge(objectifSerie.charge); setReps(objectifSerie.reps); }}>
+                <span>À viser</span>
+                <strong>{formatKg(objectifSerie.charge)} kg × {objectifSerie.reps}</strong>
+                <small>Toucher pour reprendre</small>
+              </button>
+            )}
+          </div>
+        )}
+        {saisieOuverte && !edition && obj && series.length === 0 && <p class="raison">{obj.raison}.</p>}
         {saisieOuverte && (
           <>
             <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} />
