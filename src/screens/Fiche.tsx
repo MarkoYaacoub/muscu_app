@@ -75,7 +75,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     const prochaine = o?.series[miennes.length];
     setCharge(derniere?.charge ?? prochaine?.charge ?? ref[miennes.length]?.charge ?? ref[0]?.charge ?? 0);
     setReps(prochaine?.reps ?? ref[miennes.length]?.reps ?? derniere?.reps ?? c.repsMin);
-    setRpe(derniere?.rpe ?? rpeParDefaut(info));
+    setRpe(Math.round(derniere?.rpe ?? rpeParDefaut(info)));
   }
 
   useEffect(() => {
@@ -215,7 +215,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           <>
             <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle clavier={false} />
             <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} clavier={false} />
-            <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={0.5} min={1} max={10} onChange={setRpe} clavier={false} />
+            <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={1} min={1} max={10} onChange={setRpe} clavier={false} />
           </>
         )}
         {edition && <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler la correction</button>}
@@ -242,7 +242,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
                     setEdition(s);
                     setCharge(s.charge);
                     setReps(s.reps);
-                    setRpe(s.rpe);
+                    setRpe(Math.round(s.rpe));
                   }}
                 >
                   <strong>Série {s.numero}</strong> {formatKg(s.charge)} kg × {s.reps}{unite} · RPE {formatKg(s.rpe)}
