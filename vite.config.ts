@@ -20,8 +20,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Muscu',
-        short_name: 'Muscu',
+        name: '1more',
+        short_name: '1more',
         lang: 'fr',
         display: 'standalone',
         orientation: 'portrait',

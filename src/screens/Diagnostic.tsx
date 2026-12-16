@@ -301,7 +301,7 @@ function Rapport({ env, resultats }: { env: Environnement; resultats: Resultats 
   const [copie, setCopie] = useState('');
   const verdict = (v: Verdict) => (v ? LIBELLE_VERDICT[v] : 'pas testé');
   const texte = [
-    `Muscu v${__APP_VERSION__} · build ${__BUILD_DATE__}`,
+    `1more v${__APP_VERSION__} · build ${__BUILD_DATE__}`,
     `iOS ${env.versionIos ?? '?'} · installée : ${env.standalone ? 'oui' : 'non'}`,
     `Écran allumé : API ${env.wakeLockApi ? 'oui' : 'non'}, état ${resultats.wake ? LIBELLE_WAKE[resultats.wake] : '—'}, ${verdict(resultats.ecran)}`,
     `Chrono de repos : ${verdict(resultats.chrono)}`,

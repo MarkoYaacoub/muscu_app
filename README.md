@@ -1,6 +1,6 @@
-# Muscu
+# 1more
 
-App personnelle de suivi de musculation, en PWA pour iPhone (installable depuis Safari, fonctionne hors ligne).
+1more (anciennement Muscu) : app personnelle de suivi de musculation, en PWA pour iPhone (installable depuis Safari, fonctionne hors ligne).
 Les données restent sur le téléphone (IndexedDB) ; sauvegarde JSON et export Excel depuis l'app.
 
 ## Développement

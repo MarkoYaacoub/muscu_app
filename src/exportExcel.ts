@@ -178,6 +178,6 @@ export async function genererExcel(programmeId?: string): Promise<{ blob: Blob; 
     throw new Error('une nouvelle version de l’app vient de s’installer : ferme l’app, rouvre-la et relance l’export');
   }
   const blob = await ecrire(construireClasseur(d), { fontFamily: 'Arial', fontSize: 11 }).toBlob();
-  const nom = `Muscu ${d.charge.programme.nom.replace(/[^\p{L}\p{N} ._-]/gu, '-')} ${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const nom = `1more ${d.charge.programme.nom.replace(/[^\p{L}\p{N} ._-]/gu, '-')} ${new Date().toISOString().slice(0, 10)}.xlsx`;
   return { blob, nom };
 }

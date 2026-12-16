@@ -81,7 +81,7 @@ export async function appliquerImport(p: ProgrammeImporte, r: Rapprochement[][],
 // ---------- Modèle à télécharger ----------
 
 const MODE_EMPLOI = [
-  ['Importer ton programme dans Muscu'],
+  ['Importer ton programme dans 1more'],
   [''],
   ['1. Un onglet par séance (son nom devient le nom de la séance, ex. « S1 Upper A » → « Upper A »).'],
   ['2. Dans chaque onglet, une ligne d’en-tête qui commence par « Exercice », puis une colonne par bloc (« Bloc 1 », « Bloc 2 »…), « Repos » et « Consignes ».'],
@@ -139,5 +139,5 @@ export async function genererModele(charge: ProgrammeCharge): Promise<{ blob: Bl
     columns: f.sheet === 'Mode d’emploi' ? [{ width: 120 }] : f.sheet === 'Planning' ? [10, 26, 13, 13, 16, 60].map((width) => ({ width })) : [40, ...f.data[1]!.slice(1, -4).map(() => 16), 12, 70, 12, 9].map((width) => ({ width })),
   }));
   const blob = await ecrire(feuilles, { fontFamily: 'Arial', fontSize: 11 }).toBlob();
-  return { blob, nom: `Modele programme Muscu ${new Date().toISOString().slice(0, 10)}.xlsx` };
+  return { blob, nom: `Modele programme 1more ${new Date().toISOString().slice(0, 10)}.xlsx` };
 }

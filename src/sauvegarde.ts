@@ -27,7 +27,7 @@ export function lireSauvegarde(texte: string): FichierSauvegarde {
     throw new Error('Ce fichier n’est pas un JSON valide.');
   }
   const f = donnees as Partial<FichierSauvegarde>;
-  if (f.app !== 'muscu' || !f.tables) throw new Error('Ce fichier n’est pas une sauvegarde de Muscu.');
+  if (f.app !== 'muscu' || !f.tables) throw new Error('Ce fichier n’est pas une sauvegarde de 1more.');
   if ((f.schemaVersion ?? 0) > SCHEMA_VERSION) throw new Error('Sauvegarde faite avec une version plus récente de l’app : mets l’app à jour d’abord.');
   for (const t of TABLES) if (!Array.isArray(f.tables[t] ?? [])) throw new Error(`Table « ${t} » illisible.`);
   return f as FichierSauvegarde;

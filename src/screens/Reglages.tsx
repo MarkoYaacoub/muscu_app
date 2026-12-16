@@ -31,7 +31,7 @@ export function Reglages() {
   async function sauvegarder() {
     const f = await creerSauvegarde(undefined, __APP_VERSION__);
     const blob = new Blob([JSON.stringify(f)], { type: 'application/json' });
-    const resultat = await partagerFichier(blob, nomFichier('Muscu sauvegarde', 'json'));
+    const resultat = await partagerFichier(blob, nomFichier('1more sauvegarde', 'json'));
     if (resultat === 'annule') return;
     await maj({ derniereSauvegarde: dateIso(new Date()) });
     setMessage(`Sauvegarde créée : ${f.tables.seancesRealisees.length} séances, ${f.tables.seriesRealisees.length} séries. Range le fichier dans Fichiers ou iCloud Drive.`);
@@ -79,7 +79,7 @@ export function Reglages() {
   return (
     <section>
       <div class="pad">
-        <div class="kicker">Muscu v{__APP_VERSION__}</div>
+        <div class="kicker">1more v{__APP_VERSION__}</div>
         <h1 class="titre">Réglages</h1>
       </div>
 

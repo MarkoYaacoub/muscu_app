@@ -55,7 +55,7 @@ export function Aujourdhui() {
 
   const jour = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
   if (erreur) return <div class="carte"><div class="kicker">Erreur</div><p>{erreur}</p></div>;
-  if (!charge) return <div class="pad"><div class="kicker">{jour}</div><h1 class="titre">Muscu</h1></div>;
+  if (!charge) return <div class="pad"><div class="kicker">{jour}</div><h1 class="titre">1more</h1></div>;
 
   const info = infoSemaine(semaine, charge.programme);
   const enCours = charge.seances.find((s) => statutDe(faites, s.modele.id) === 'en_cours');
