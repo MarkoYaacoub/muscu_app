@@ -279,3 +279,50 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .raison { margin: 8px 2px 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .reperes small { font-size: 11px; font-weight: 700; color: var(--muted); }
 .reperes .vise small { color: var(--ink); opacity: .65; }
+
+/* ---- 1.3 : fiche compacte, saisie visible dès l'arrivée ---- */
+.titre.petit { font-size: 28px; letter-spacing: -1px; }
+.stats > div { text-align: center; }
+.carte.sombre.compacte { padding: 12px 16px 14px; }
+.carte.sombre.compacte .stats { margin-top: 0; }
+.carte.sombre.compacte .stats strong { font-size: 18px; }
+.carte.sombre.compacte .stats span { font-size: 10px; margin-top: 3px; }
+.carte.sombre.compacte p { margin-top: 8px; font-size: 13px; }
+.carte { margin-top: 12px; }
+.stepper { margin-top: 4px; grid-template-columns: 52px 1fr 52px; }
+.stepper button, .stepper input { height: 52px; border-radius: 26px; }
+.stepper input { font-size: 26px; }
+.champ { margin-top: 10px; }
+.actions { margin: 12px 0 0; padding: 0 2px; }
+
+/* Repères compacts */
+.reperes { margin-top: 8px; }
+.reperes > div, .reperes .vise { padding: 8px 10px; border-radius: 14px; gap: 2px; }
+.reperes strong { font-size: 14px; }
+
+/* Chrono sur une ligne */
+.carte.repos { padding: 12px 14px 12px 18px; }
+.repos-ligne { display: flex; align-items: center; gap: 6px; }
+.repos-temps { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.repos-temps strong { font-size: 40px; font-weight: 900; letter-spacing: -1.5px; line-height: 1; color: var(--lime); font-variant-numeric: tabular-nums; }
+.carte.alerte .repos-temps strong { color: var(--ink); }
+.mini { height: 44px; min-width: 50px; padding: 0 12px; border: 1.5px solid rgba(255, 255, 255, .3); border-radius: 22px; background: transparent; color: #fff; font-size: 14px; font-weight: 900; }
+.mini.plein { border: 0; background: var(--lime); color: var(--ink); }
+.carte.alerte .mini.plein { background: var(--ink); color: var(--lime); }
+.carte.repos .jauge { margin-top: 8px; height: 4px; }
+
+/* Réglette de charge */
+.regle-cadre { position: relative; margin-top: 8px; }
+.regle { display: flex; height: 42px; overflow-x: auto; overflow-y: hidden; border-radius: 14px; background: rgba(20, 19, 15, .06); scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.regle::-webkit-scrollbar { display: none; }
+.regle::before, .regle::after { content: ''; flex: 0 0 50%; }
+.regle-piste {
+  position: relative; flex: 0 0 auto; height: 100%;
+  background:
+    linear-gradient(to right, rgba(20, 19, 15, .75) 0 2px, transparent 2px) 0 100% / 120px 18px repeat-x,
+    linear-gradient(to right, rgba(20, 19, 15, .4) 0 1.5px, transparent 1.5px) 0 100% / 24px 12px repeat-x,
+    linear-gradient(to right, rgba(20, 19, 15, .2) 0 1px, transparent 1px) 0 100% / 12px 7px repeat-x;
+}
+.regle-piste span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.regle-repere { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--acc); pointer-events: none; }
+.mini { text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }

@@ -24,10 +24,10 @@ describe('base locale', () => {
     for (const table of base.tables) expect(await table.count()).toBe(0);
   });
 
-  it('renvoie les réglages par défaut : repos 90 s, pas de 2,5 kg', async () => {
+  it('renvoie les réglages par défaut : repos 90 s, cran de 1 kg', async () => {
     const r = await lireReglages(base);
     expect(r.reposSec).toBe(90);
-    expect(r.pasCharge).toBe(2.5);
+    expect(r.pasCharge).toBe(1);
     expect(r.schemaVersion).toBe(SCHEMA_VERSION);
   });
 
@@ -54,5 +54,14 @@ describe('base locale', () => {
       .between(['tractions', 0], ['tractions', Infinity])
       .toArray();
     expect(trouvees.map((s) => s.id)).toEqual(['b', 'a']);
+  });
+
+  it('passe le cran de charge de 2,5 kg à 1 kg sur un iPhone déjà installé', async () => {
+    await base.reglages.put({ ...REGLAGES_PAR_DEFAUT, pasCharge: 2.5, reglagesVersion: undefined, reposSec: 120 });
+    const r = await lireReglages(base);
+    expect(r.pasCharge).toBe(1);
+    expect(r.reposSec).toBe(120);
+    await ecrireReglages({ pasCharge: 2 }, base);
+    expect((await lireReglages(base)).pasCharge).toBe(2);
   });
 });

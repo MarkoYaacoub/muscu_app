@@ -1,24 +1,22 @@
 import { ajusterRepos, arreterRepos, useRepos } from '../repos';
 import { formater } from '../timer';
 
-/** Grande carte du chrono de repos (US11, US13, US14). */
+/** Chrono de repos (US11, US13, US14), sur une ligne : la saisie de la série reste visible. */
 export function CarteRepos() {
   const { repos, restant, termine, progression } = useRepos();
   if (!repos) return null;
   return (
     <div class={`carte sombre repos ${termine ? 'alerte' : ''}`} role="timer" aria-live={termine ? 'assertive' : 'off'}>
-      <div class="entete">
-        <div class="kicker light">{termine ? 'Repos terminé' : `Repos · ${repos.libelle}`}</div>
-        <button type="button" class="lien" onClick={arreterRepos}>{termine ? 'OK' : 'Passer'}</button>
-      </div>
-      <div class={`chrono ${termine ? 'fini' : ''}`}>{termine ? 'GO' : formater(restant)}</div>
-      <div class="jauge" aria-hidden="true"><span style={{ width: `${progression * 100}%` }} /></div>
-      {!termine && (
-        <div class="rang">
-          <button type="button" class="btn fantome" onClick={() => ajusterRepos(-15)}>−15 s</button>
-          <button type="button" class="btn fantome" onClick={() => ajusterRepos(15)}>+15 s</button>
+      <div class="repos-ligne">
+        <div class="repos-temps">
+          <span class="kicker light">{termine ? 'Repos terminé' : 'Repos'}</span>
+          <strong class={termine ? 'fini' : ''}>{termine ? 'GO' : formater(restant)}</strong>
         </div>
-      )}
+        {!termine && <button type="button" class="mini" onClick={() => ajusterRepos(-15)}>−15</button>}
+        {!termine && <button type="button" class="mini" onClick={() => ajusterRepos(15)}>+15</button>}
+        <button type="button" class="mini plein" onClick={arreterRepos}>{termine ? 'OK' : 'Passer'}</button>
+      </div>
+      <div class="jauge" aria-hidden="true"><span style={{ width: `${progression * 100}%` }} /></div>
     </div>
   );
 }

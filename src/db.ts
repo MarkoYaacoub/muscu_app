@@ -12,14 +12,18 @@ import type {
 
 export const SCHEMA_VERSION = 1;
 
+/** 2 : cran de charge passé de 2,5 kg à 1 kg. */
+export const REGLAGES_VERSION = 2;
+
 export const REGLAGES_PAR_DEFAUT: Reglages = {
   id: 'reglages',
   reposSec: 90,
-  pasCharge: 2.5,
+  pasCharge: 1,
   schemaVersion: SCHEMA_VERSION,
   chronoAuto: true,
   bip: true,
   rappelSauvegarde: true,
+  reglagesVersion: REGLAGES_VERSION,
 };
 
 export class MuscuDB extends Dexie {
@@ -52,6 +56,11 @@ export const db = new MuscuDB();
 
 export async function lireReglages(base: MuscuDB = db): Promise<Reglages> {
   const enBase = await base.reglages.get('reglages');
+  if (enBase && (enBase.reglagesVersion ?? 1) < REGLAGES_VERSION) {
+    const maj: Reglages = { ...REGLAGES_PAR_DEFAUT, ...enBase, pasCharge: 1, reglagesVersion: REGLAGES_VERSION };
+    await base.reglages.put(maj);
+    return maj;
+  }
   return { ...REGLAGES_PAR_DEFAUT, ...enBase };
 }
 

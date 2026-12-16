@@ -1,4 +1,5 @@
 import { Icone } from './Icone';
+import { Regle } from './Regle';
 
 interface Props {
   label: string;
@@ -9,11 +10,13 @@ interface Props {
   max?: number;
   onChange: (v: number) => void;
   compact?: boolean;
+  /** Affiche une réglette à faire glisser, au 0,5 près. */
+  regle?: boolean;
 }
 
 const arrondir = (v: number) => Math.round(v * 100) / 100;
 
-export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChange, compact }: Props) {
+export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChange, compact, regle }: Props) {
   const borne = (v: number) => Math.min(max, Math.max(min, arrondir(v)));
   return (
     <div class={`champ ${compact ? 'compact' : ''}`}>
@@ -36,6 +39,7 @@ export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChang
         />
         <button type="button" aria-label={`${label} : plus`} onClick={() => onChange(borne(valeur + pas))}><Icone nom="plus" taille={compact ? 20 : 24} epaisseur={3} /></button>
       </div>
+      {regle && <Regle valeur={valeur} onChange={onChange} />}
     </div>
   );
 }

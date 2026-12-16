@@ -93,5 +93,6 @@ export interface Reglages {
   chronoAuto: boolean;
   bip: boolean;
   rappelSauvegarde: boolean;
+  reglagesVersion?: number;
   derniereSauvegarde?: string; // AAAA-MM-JJ
 }

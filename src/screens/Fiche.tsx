@@ -167,11 +167,6 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
             Au lieu de {ligne.exerciceBase.nom} · {ligne.remplacement.portee === 'programme' ? 'tout le programme' : 'cette séance'}
           </div>
         )}
-        <div class="actions">
-          {(ex.visuel || ex.etapes.length > 0) && <button type="button" class="action" onClick={() => setFeuille('demo')}><Icone nom="demo" taille={16} />Démo</button>}
-          {seance.statut === 'en_cours' && <button type="button" class="action" onClick={() => setFeuille('remplacer')}><Icone nom="remplacer" taille={16} epaisseur={2.2} />Remplacer</button>}
-          <button type="button" class="action" onClick={() => nav.ouvrir({ type: 'exercice', exerciceId: ex.id })}><Icone nom="progression" taille={16} epaisseur={2.2} />Progression</button>
-        </div>
       </div>
 
       <CarteRepos />
@@ -183,7 +178,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         </button>
       )}
 
-      <div class="carte sombre">
+      <div class="carte sombre compacte">
         <div class="stats">
           <div><strong>{libelleCible(ligne, info)}</strong><span>objectif</span></div>
           <div><strong>{info.rirComposes}</strong><span>RIR visé</span></div>
@@ -216,16 +211,22 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
             )}
           </div>
         )}
-        {saisieOuverte && !edition && obj && series.length === 0 && <p class="raison">{obj.raison}.</p>}
         {saisieOuverte && (
           <>
-            <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} />
+            <Stepper label={enSecondes ? 'Charge (lest)' : 'Charge'} unite="kg" valeur={charge} pas={reglages.pasCharge} onChange={setCharge} regle />
             <Stepper label={enSecondes ? 'Durée' : 'Reps'} unite={enSecondes ? 's' : `${c.repsMin}-${c.repsMax}`} valeur={reps} pas={enSecondes ? 5 : 1} onChange={setReps} />
             <Stepper label="RPE" unite="10 = échec" valeur={rpe} pas={0.5} min={1} max={10} onChange={setRpe} />
           </>
         )}
         {edition && <button type="button" class="btn fantome" onClick={() => { setEdition(null); void charger(true); }}>Annuler la correction</button>}
         {!saisieOuverte && <button type="button" class="btn fantome" onClick={() => setEnPlus(true)}>Ajouter une série en plus</button>}
+      </div>
+
+      {saisieOuverte && !edition && obj && series.length === 0 && <p class="aide">{obj.raison}.</p>}
+      <div class="actions">
+        {(ex.visuel || ex.etapes.length > 0) && <button type="button" class="action" onClick={() => setFeuille('demo')}><Icone nom="demo" taille={16} />Démo</button>}
+        {seance.statut === 'en_cours' && <button type="button" class="action" onClick={() => setFeuille('remplacer')}><Icone nom="remplacer" taille={16} epaisseur={2.2} />Remplacer</button>}
+        <button type="button" class="action" onClick={() => nav.ouvrir({ type: 'exercice', exerciceId: ex.id })}><Icone nom="progression" taille={16} epaisseur={2.2} />Progression</button>
       </div>
 
       {series.length > 0 && (

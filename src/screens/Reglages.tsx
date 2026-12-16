@@ -10,7 +10,7 @@ import { creerSauvegarde, lireSauvegarde, nomFichier, partagerFichier, restaurer
 import type { Reglages as TReglages } from '../types';
 import { Diagnostic } from './Diagnostic';
 
-const PAS = ['1', '1,25', '2', '2,5', '5'] as const;
+const PAS = ['0,5', '1', '1,25', '2', '2,5', '5'] as const;
 
 export function Reglages() {
   const [r, setR] = useState<TReglages>(REGLAGES_PAR_DEFAUT);
