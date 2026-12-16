@@ -17,6 +17,9 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   reposSec: 90,
   pasCharge: 2.5,
   schemaVersion: SCHEMA_VERSION,
+  chronoAuto: true,
+  bip: true,
+  rappelSauvegarde: true,
 };
 
 export class MuscuDB extends Dexie {

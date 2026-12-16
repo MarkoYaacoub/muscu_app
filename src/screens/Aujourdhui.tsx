@@ -1,12 +1,36 @@
 import { useEffect, useState } from 'preact/hooks';
-import { chargerProgramme, demarrerSeance, seancesDeSemaine, type ProgrammeCharge } from '../repo';
+import { PastilleRepos } from '../components/Repos';
+import { enrichirExercices } from '../catalogue';
+import { useNav } from '../nav';
 import { infoSemaine, semaineCourante } from '../planning';
+import { chargerProgramme, demarrerSeance, seancesDeSemaine, type ProgrammeCharge } from '../repo';
 import { ensureSeed } from '../seed';
-import type { SeanceRealisee } from '../types';
+import type { Reglages, SeanceRealisee } from '../types';
+import { db, lireReglages } from '../db';
 
-export function Aujourdhui({ ouvrir, apercu }: { ouvrir: (seanceId: string) => void; apercu: (modeleId: string) => void }) {
-  const [charge, setCharge] = useState<ProgrammeCharge | null | undefined>(undefined);
+export type StatutSeance = 'a_faire' | 'en_cours' | 'faite' | 'sautee';
+
+export function statutDe(faites: SeanceRealisee[], modeleId: string): StatutSeance {
+  const s = faites.filter((x) => x.seanceModeleId === modeleId);
+  if (s.some((x) => x.statut === 'en_cours')) return 'en_cours';
+  if (s.some((x) => x.statut === 'terminee')) return 'faite';
+  if (s.some((x) => x.statut === 'sautee')) return 'sautee';
+  return 'a_faire';
+}
+
+export const LIBELLE_STATUT: Record<StatutSeance, string> = { a_faire: 'À faire', en_cours: 'En cours', faite: 'Faite', sautee: 'Passée' };
+
+function joursDepuis(date?: string): number | undefined {
+  if (!date) return undefined;
+  return Math.floor((Date.now() - new Date(`${date}T12:00:00`).getTime()) / 86_400_000);
+}
+
+export function Aujourdhui() {
+  const nav = useNav();
+  const [charge, setCharge] = useState<ProgrammeCharge | null>(null);
   const [faites, setFaites] = useState<SeanceRealisee[]>([]);
+  const [reglages, setReglages] = useState<Reglages>();
+  const [nbTerminees, setNbTerminees] = useState(0);
   const [erreur, setErreur] = useState('');
   const semaine = charge ? semaineCourante(charge.programme.dateDebut, new Date()) : 1;
 
@@ -14,8 +38,11 @@ export function Aujourdhui({ ouvrir, apercu }: { ouvrir: (seanceId: string) => v
     void (async () => {
       try {
         await ensureSeed();
+        await enrichirExercices();
         const c = (await chargerProgramme()) ?? null;
         setCharge(c);
+        setReglages(await lireReglages());
+        setNbTerminees((await db.seancesRealisees.toArray()).filter((s) => s.statut === 'terminee').length);
         if (c) setFaites(await seancesDeSemaine(c.programme.id, semaineCourante(c.programme.dateDebut, new Date())));
       } catch (e) {
         setErreur(String(e));
@@ -24,32 +51,27 @@ export function Aujourdhui({ ouvrir, apercu }: { ouvrir: (seanceId: string) => v
   }, []);
 
   const jour = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
-
-  if (erreur) {
-    return <div class="carte"><div class="kicker">Erreur</div><p>{erreur}</p></div>;
-  }
-  if (!charge) {
-    return <div class="pad"><div class="kicker">{jour}</div><h1 class="titre">Muscu</h1></div>;
-  }
+  if (erreur) return <div class="carte"><div class="kicker">Erreur</div><p>{erreur}</p></div>;
+  if (!charge) return <div class="pad"><div class="kicker">{jour}</div><h1 class="titre">Muscu</h1></div>;
 
   const info = infoSemaine(semaine);
-  const statut = (modeleId: string) => {
-    const s = faites.filter((x) => x.seanceModeleId === modeleId);
-    if (s.some((x) => x.statut === 'terminee')) return 'faite';
-    if (s.some((x) => x.statut === 'en_cours')) return 'en_cours';
-    return 'a_faire';
-  };
-  const prochaine = charge.seances.find((s) => statut(s.modele.id) !== 'faite');
+  const enCours = charge.seances.find((s) => statutDe(faites, s.modele.id) === 'en_cours');
+  const prochaine = enCours ?? charge.seances.find((s) => statutDe(faites, s.modele.id) === 'a_faire');
+  const jours = joursDepuis(reglages?.derniereSauvegarde);
+  const rappel = reglages?.rappelSauvegarde && nbTerminees > 0 && (jours === undefined || jours >= 7);
 
   async function lancer(modeleId: string) {
     const seance = await demarrerSeance(charge!.programme.id, modeleId, semaine);
-    ouvrir(seance.id);
+    nav.ouvrir({ type: 'seance', id: seance.id });
   }
 
   return (
     <section>
-      <div class="pad">
+      <div class="haut">
         <div class="kicker">{jour}</div>
+        <PastilleRepos />
+      </div>
+      <div class="pad">
         <h1 class="titre">{prochaine ? prochaine.modele.nom : 'Semaine finie'}</h1>
       </div>
 
@@ -63,29 +85,36 @@ export function Aujourdhui({ ouvrir, apercu }: { ouvrir: (seanceId: string) => v
             <h2>{prochaine.lignes.length} exercices</h2>
             <p>Vise RIR {info.rirComposes} sur les gros exercices, RIR {info.rirIso} sur l’isolation. {info.objectif}.</p>
             <button type="button" class="btn lime" onClick={() => lancer(prochaine.modele.id)}>
-              {statut(prochaine.modele.id) === 'en_cours' ? 'Reprendre la séance' : 'Commencer la séance'}
+              {enCours ? 'Reprendre la séance' : 'Commencer la séance'}
             </button>
           </>
         ) : (
           <>
-            <h2>Bravo, 4 séances faites</h2>
+            <h2>Semaine bouclée</h2>
             <p>Repos jusqu’à la semaine prochaine.</p>
           </>
         )}
       </div>
 
+      {rappel && (
+        <button type="button" class="carte avertissement bloc" onClick={() => nav.onglet('reglages')}>
+          <div class="kicker">Sauvegarde</div>
+          <p>{jours === undefined ? 'Tu n’as jamais sauvegardé tes données.' : `Dernière sauvegarde il y a ${jours} jours.`} Une copie hors de l’iPhone te protège si l’app est supprimée. Toucher pour sauvegarder.</p>
+        </button>
+      )}
+
       <div class="carte">
-        <div class="kicker">Cette semaine</div>
+        <div class="kicker">Cette semaine · touche pour voir</div>
         <div class="semaine">
           {charge.seances.map((s) => {
-            const st = statut(s.modele.id);
+            const st = statutDe(faites, s.modele.id);
             return (
-              <button key={s.modele.id} type="button" class="ligne-seance" onClick={() => apercu(s.modele.id)}>
+              <button key={s.modele.id} type="button" class="ligne-seance" onClick={() => nav.ouvrir({ type: 'apercu', modeleId: s.modele.id })}>
                 <span>
                   <strong>{s.modele.nom}</strong>
                   <small>{s.lignes.length} exercices</small>
                 </span>
-                <span class={`badge ${st === 'faite' ? 'ok' : 'neutre'}`}>{st === 'faite' ? 'Faite' : st === 'en_cours' ? 'En cours' : 'À faire'}</span>
+                <span class={`badge ${st === 'faite' ? 'ok' : st === 'sautee' ? 'ko' : 'neutre'}`}>{LIBELLE_STATUT[st]}</span>
               </button>
             );
           })}

@@ -1,0 +1,31 @@
+# Muscu
+
+App personnelle de suivi de musculation, en PWA pour iPhone (installable depuis Safari, fonctionne hors ligne).
+Les données restent sur le téléphone (IndexedDB) ; sauvegarde JSON et export Excel depuis l'app.
+
+## Développement
+
+```bash
+npm ci
+npm run dev      # serveur local
+npm test         # tests unitaires (Vitest)
+npm run build    # vérification des types + build de production dans dist/
+```
+
+Chaque push sur `main` lance les tests, le build et la publication sur GitHub Pages (`.github/workflows/deploy.yml`).
+
+## Organisation
+
+- `src/screens` : les écrans (accueil, séance, fiche exercice, progression, programme, réglages).
+- `src/repo.ts`, `src/edition.ts` : lecture et écriture des données (Dexie).
+- `src/stats.ts` : progression (1RM estimé, records, double progression), fonctions pures.
+- `src/exportExcel.ts`, `src/sauvegarde.ts` : export .xlsx et sauvegarde JSON.
+- `src/seed.ts` : le programme Upper/Lower 12 semaines pré-chargé.
+- `scripts/build_catalogue.py` : génère `public/data/catalogue.json` et `src/data/programme-media.json`.
+
+## Sources et licences
+
+- Catalogue d'exercices (noms traduits, muscles, matériel, consignes en français) : données de
+  [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), licence MIT
+  (`public/data/LICENCE-catalogue.txt`). Les médias de ce dépôt (© Gym visual) ne sont pas utilisés.
+- Images de démonstration : [free-exercise-db](https://github.com/yuhonas/free-exercise-db), domaine public (Unlicense).

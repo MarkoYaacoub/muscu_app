@@ -1,87 +1,118 @@
 import { useEffect, useState } from 'preact/hooks';
-import { chargerProgramme, seriesDeSeance, terminerSeance, tonnage, type LigneAvecExercice, type ProgrammeCharge } from '../repo';
-import { cible, infoSemaine, libelleCible } from '../planning';
+import { PastilleRepos } from '../components/Repos';
 import { db } from '../db';
+import { useNav } from '../nav';
+import { cible, infoSemaine, libelleCible } from '../planning';
+import { arreterRepos } from '../repos';
+import { lignesDeSeance, seriesDeLigne, seriesDeSeance, terminerSeance, tonnage, type LigneAvecExercice } from '../repo';
+import { recordsBattus, formatKg } from '../stats';
 import { formater } from '../timer';
 import type { SeanceRealisee, SerieRealisee } from '../types';
-import { Fiche } from './Fiche';
+import { creerWakeLock } from '../wakelock';
 
-export function Seance({ seanceId, onClose }: { seanceId: string; onClose: () => void }) {
+/** Garde l'écran allumé tant que la séance est ouverte (US13). */
+export function useEcranAllume(actif: boolean) {
+  useEffect(() => {
+    if (!actif) return;
+    const wl = creerWakeLock(() => {});
+    void wl.demarrer();
+    return () => {
+      void wl.arreter();
+      wl.detruire();
+    };
+  }, [actif]);
+}
+
+export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?: boolean }) {
+  const nav = useNav();
   const [seance, setSeance] = useState<SeanceRealisee>();
-  const [charge, setCharge] = useState<ProgrammeCharge>();
+  const [nom, setNom] = useState('');
+  const [lignes, setLignes] = useState<LigneAvecExercice[]>([]);
   const [series, setSeries] = useState<SerieRealisee[]>([]);
-  const [ouverte, setOuverte] = useState<LigneAvecExercice | null>(null);
-  const [fin, setFin] = useState(false);
+  const [fin, setFin] = useState(finInitiale ?? false);
   const [maintenant, setMaintenant] = useState(Date.now());
-
-  async function rafraichir() {
-    const [s, c, ser] = await Promise.all([db.seancesRealisees.get(seanceId), chargerProgramme(), seriesDeSeance(seanceId)]);
-    setSeance(s);
-    setCharge(c);
-    setSeries(ser);
-  }
+  const [records, setRecords] = useState<{ nom: string; texte: string }[]>([]);
+  useEcranAllume(seance?.statut === 'en_cours');
 
   useEffect(() => {
-    void rafraichir();
+    void (async () => {
+      const s = await db.seancesRealisees.get(seanceId);
+      if (!s) return;
+      const l = await lignesDeSeance(s);
+      setSeance(s);
+      setNom(l?.modele.nom ?? '');
+      setLignes(l?.lignes ?? []);
+      setSeries(await seriesDeSeance(seanceId));
+    })();
     const id = setInterval(() => setMaintenant(Date.now()), 1000);
     return () => clearInterval(id);
   }, [seanceId]);
 
-  if (!seance || !charge) return <main />;
-  const bloc = charge.seances.find((s) => s.modele.id === seance.seanceModeleId);
-  if (!bloc) return <main />;
+  useEffect(() => {
+    if (!fin || !seance) return;
+    void (async () => {
+      const anterieures = (await db.seriesRealisees.toArray()).filter((s) => s.seanceRealiseeId !== seance.id && s.horodatage < seance.debutMs);
+      const battus = recordsBattus(series, anterieures);
+      const noms = new Map(lignes.map((l) => [l.exercice.id, l.exercice.nom]));
+      setRecords(battus.map((r) => ({ nom: noms.get(r.exerciceId) ?? 'Exercice', texte: `${formatKg(r.charge)} kg × ${r.reps} (1RM estimé ${formatKg(r.e1rm)} kg)` })));
+    })();
+  }, [fin]);
+
+  if (!seance) return <main />;
   const info = infoSemaine(seance.semaine);
-  const seriesDe = (exerciceId: string) => series.filter((s) => s.exerciceId === exerciceId);
-
-  if (ouverte) {
-    const i = bloc.lignes.findIndex((l) => l.id === ouverte.id);
-    const apres = [...bloc.lignes.slice(i + 1), ...bloc.lignes.slice(0, i)];
-    const suivante = apres.find((l) => seriesDe(l.exerciceId).length < cible(l, info).series);
-    return (
-      <Fiche
-        ligne={ouverte}
-        seance={seance}
-        info={info}
-        series={seriesDe(ouverte.exerciceId)}
-        onChange={rafraichir}
-        onBack={() => setOuverte(null)}
-        suivant={suivante?.exercice.nom}
-        onSuivant={() => {
-          setOuverte(suivante ?? null);
-          if (!suivante) setFin(true);
-          window.scrollTo(0, 0);
-        }}
-      />
-    );
-  }
-
-  const faits = bloc.lignes.filter((l) => seriesDe(l.exerciceId).length >= cible(l, info).series).length;
+  const faitesDe = (l: LigneAvecExercice) => seriesDeLigne(series, l).length;
+  const complets = lignes.filter((l) => faitesDe(l) >= cible(l, info).series);
+  const nonFaits = lignes.filter((l) => faitesDe(l) === 0);
   const duree = seance.statut === 'terminee' ? (seance.dureeSec ?? 0) : Math.round((maintenant - seance.debutMs) / 1000);
-  const enSecondes = new Set(bloc.lignes.filter((l) => l.unite === 'secondes').map((l) => l.exerciceId));
+  const enSecondes = new Set(lignes.filter((l) => l.unite === 'secondes').map((l) => l.exercice.id));
+  const ouvrir = (l: LigneAvecExercice) => nav.remplacer({ type: 'fiche', seanceId, ligneId: l.id });
 
   if (fin) {
     return (
       <main>
         <div class="pad">
           <div class="kicker">Fin de séance</div>
-          <h1 class="titre">{seance.statut === 'terminee' ? 'Séance enregistrée' : 'Bien joué'}</h1>
+          <h1 class="titre">Bien joué</h1>
         </div>
         <div class="carte sombre">
-          <div class="kicker light">{bloc.modele.nom} · semaine {info.semaine}</div>
+          <div class="kicker light">{nom} · semaine {info.semaine}</div>
           <div class="stats">
             <div><strong>{formater(duree)}</strong><span>durée</span></div>
             <div><strong>{series.length}</strong><span>séries</span></div>
             <div><strong>{Math.round(tonnage(series, enSecondes)).toLocaleString('fr-FR')}</strong><span>kg soulevés</span></div>
           </div>
-          <p>{faits} exercice{faits > 1 ? 's' : ''} sur {bloc.lignes.length} terminé{faits > 1 ? 's' : ''}.</p>
+          <p>{complets.length} exercice{complets.length > 1 ? 's' : ''} terminé{complets.length > 1 ? 's' : ''} sur {lignes.length}.</p>
         </div>
-        {seance.statut === 'en_cours' ? (
-          <button type="button" class="btn lime" onClick={async () => { await terminerSeance(seance.id); onClose(); }}>
-            Enregistrer la séance
-          </button>
-        ) : (
-          <button type="button" class="btn lime" onClick={onClose}>Retour à l’accueil</button>
+        {records.length > 0 && (
+          <div class="carte record">
+            <div class="kicker">Nouveaux records</div>
+            <ul class="series">
+              {records.map((r) => (
+                <li key={r.nom}><span><strong>{r.nom}</strong><br />{r.texte}</span></li>
+              ))}
+            </ul>
+          </div>
         )}
+        {nonFaits.length > 0 && (
+          <div class="carte avertissement">
+            <div class="kicker">À confirmer</div>
+            <p>
+              {nonFaits.length} exercice{nonFaits.length > 1 ? 's' : ''} sans aucune série : {nonFaits.map((l) => l.exercice.nom).join(', ')}.
+              Tu peux quand même enregistrer.
+            </p>
+          </div>
+        )}
+        <button
+          type="button"
+          class="btn lime"
+          onClick={async () => {
+            await terminerSeance(seance.id);
+            arreterRepos();
+            nav.accueil();
+          }}
+        >
+          Enregistrer la séance
+        </button>
         <button type="button" class="btn fantome" onClick={() => setFin(false)}>Continuer la séance</button>
       </main>
     );
@@ -89,27 +120,32 @@ export function Seance({ seanceId, onClose }: { seanceId: string; onClose: () =>
 
   return (
     <main class="avec-barre">
-      <button type="button" class="retour" onClick={onClose}>← Accueil</button>
+      <div class="haut">
+        <button type="button" class="retour" onClick={nav.accueil}>← Accueil</button>
+        <PastilleRepos />
+      </div>
       <div class="pad">
         <div class="kicker">Semaine {info.semaine} · {info.nomBloc}{info.decharge ? ' · décharge' : ''}</div>
-        <h1 class="titre">{bloc.modele.nom}</h1>
-        <div class="kicker" style="margin-top:10px">{faits}/{bloc.lignes.length} exercices · {formater(duree)}</div>
+        <h1 class="titre">{nom}</h1>
+        <div class="kicker" style="margin-top:10px">{complets.length}/{lignes.length} exercices · {formater(duree)}</div>
       </div>
+      <p class="aide">Choisis l’exercice selon les machines libres : l’ordre est libre.</p>
       <div class="liste-ex">
-        {bloc.lignes.map((l) => {
-          const faites = seriesDe(l.exerciceId).length;
+        {lignes.map((l) => {
+          const faites = faitesDe(l);
           const total = cible(l, info).series;
           const complet = faites >= total;
           return (
-            <button key={l.id} type="button" class={`ex ${complet ? 'complet' : ''}`} onClick={() => setOuverte(l)}>
+            <button key={l.id} type="button" class={`ex ${complet ? 'complet' : faites > 0 ? 'entame' : ''}`} onClick={() => ouvrir(l)}>
               <span class="ex-texte">
                 <strong>{l.exercice.nom}</strong>
                 <small>
                   {libelleCible(l, info)} · {l.exercice.muscleCible}
-                  {l.superset ? ' · superset' : ''}
+                  {l.superset ? ` · superset ${l.superset}` : ''}
+                  {l.remplacement ? ` · au lieu de ${l.exerciceBase.nom}` : ''}
                 </small>
               </span>
-              <span class={`badge ${complet ? 'ok' : faites > 0 ? 'neutre' : 'neutre'}`}>{faites}/{total}</span>
+              <span class={`badge ${complet ? 'ok' : 'neutre'}`}>{faites}/{total}</span>
             </button>
           );
         })}

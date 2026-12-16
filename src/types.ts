@@ -9,7 +9,7 @@ export interface Exercice {
   materiel: string;
   visuel?: string;
   etapes: string[];
-  source: string;
+  source: 'programme' | 'catalogue' | 'perso' | string;
 }
 
 export interface Programme {
@@ -58,7 +58,7 @@ export interface SeanceRealisee {
   debutMs: number;
   dureeSec?: number;
   ordreSuivi: string[]; // ids des exercices, dans l'ordre réellement suivi
-  statut: 'en_cours' | 'terminee';
+  statut: 'en_cours' | 'terminee' | 'sautee';
 }
 
 export interface SerieRealisee {
@@ -66,6 +66,7 @@ export interface SerieRealisee {
   seanceRealiseeId: string;
   exerciceId: string; // exercice réellement fait
   exercicePrevuId?: string; // exercice prévu, si remplacé
+  ligneId?: string; // ligne du programme à laquelle la série appartient
   numero: number;
   charge: number; // kg
   reps: number;
@@ -79,6 +80,8 @@ export interface Remplacement {
   exerciceRemplacantId: string;
   portee: 'seance' | 'programme';
   programmeId?: string;
+  seanceRealiseeId?: string; // portée « séance seule »
+  ligneId: string;
 }
 
 export interface Reglages {
@@ -86,5 +89,8 @@ export interface Reglages {
   reposSec: number;
   pasCharge: number;
   schemaVersion: number;
-  derniereSauvegarde?: string;
+  chronoAuto: boolean;
+  bip: boolean;
+  rappelSauvegarde: boolean;
+  derniereSauvegarde?: string; // AAAA-MM-JJ
 }

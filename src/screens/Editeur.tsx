@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'preact/hooks';
+import { ChoixExercice } from '../components/ChoixExercice';
+import { Feuille, Puces } from '../components/Feuille';
+import { Stepper } from '../components/Stepper';
+import { db, lireReglages } from '../db';
+import { ajouterLigne, changerExercice, deplacerLigne, libelleRepos, majLigne, supprimerLigne } from '../edition';
+import { useNav } from '../nav';
+import { chargerProgramme, type LigneAvecExercice } from '../repo';
+import type { BlocCible, LigneModele, SeanceModele } from '../types';
+
+/** Modifier une séance du programme (US03) : ajouter, retirer, réordonner, séries, reps, repos. */
+export function Editeur({ modeleId }: { modeleId: string }) {
+  const nav = useNav();
+  const [modele, setModele] = useState<SeanceModele>();
+  const [lignes, setLignes] = useState<LigneAvecExercice[]>([]);
+  const [edite, setEdite] = useState<LigneAvecExercice | null>(null);
+  const [ajout, setAjout] = useState(false);
+  const [aSupprimer, setASupprimer] = useState('');
+
+  async function charger() {
+    const m = await db.seancesModeles.get(modeleId);
+    if (!m) return;
+    const c = await chargerProgramme(db, m.programmeId);
+    setModele(m);
+    setLignes(c?.seances.find((s) => s.modele.id === modeleId)?.lignes ?? []);
+  }
+  useEffect(() => {
+    void charger();
+  }, [modeleId]);
+
+  if (!modele) return <main />;
+  const bloc = (b: BlocCible) => `${b.series}×${b.repsMin}-${b.repsMax}`;
+
+  return (
+    <main>
+      <button type="button" class="retour" onClick={nav.fermer}>← Retour</button>
+      <div class="pad">
+        <div class="kicker">Modifier la séance · s’applique aux prochaines séances</div>
+        <h1 class="titre">{modele.nom}</h1>
+      </div>
+      <div class="liste-ex">
+        {lignes.map((l, i) => (
+          <div key={l.id} class="ex edition">
+            <button type="button" class="ex-texte" onClick={() => setEdite(l)}>
+              <strong>{i + 1}. {l.exercice.nom}</strong>
+              <small>
+                {l.blocs.map(bloc).join(' · ')}{l.unite === 'secondes' ? ' s' : ''} · repos {l.reposLabel}
+                {l.superset ? ` · superset ${l.superset}` : ''}
+              </small>
+              {l.remplacement && <small>Remplace {l.exerciceBase.nom} pour tout le programme</small>}
+            </button>
+            <span class="outils">
+              <button type="button" aria-label="Monter" disabled={i === 0} onClick={async () => { await deplacerLigne(l.id, -1); await charger(); }}>↑</button>
+              <button type="button" aria-label="Descendre" disabled={i === lignes.length - 1} onClick={async () => { await deplacerLigne(l.id, 1); await charger(); }}>↓</button>
+              {aSupprimer === l.id ? (
+                <button type="button" class="danger" aria-label="Confirmer la suppression" onClick={async () => { await supprimerLigne(l.id); setASupprimer(''); await charger(); }}>OK ?</button>
+              ) : (
+                <button type="button" aria-label={`Retirer ${l.exercice.nom}`} onClick={() => setASupprimer(l.id)}>×</button>
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+      <button type="button" class="btn lime" onClick={() => setAjout(true)}>+ Ajouter un exercice</button>
+
+      {edite && <EditionLigne ligne={edite} onClose={async () => { setEdite(null); await charger(); }} />}
+      {ajout && (
+        <ChoixExercice
+          titre="Ajouter un exercice"
+          exclure={lignes.map((l) => l.exercice.id)}
+          onClose={() => setAjout(false)}
+          onChoisir={async (e) => {
+            const r = await lireReglages();
+            await ajouterLigne(modeleId, e, r.reposSec);
+            setAjout(false);
+            await charger();
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function EditionLigne({ ligne, onClose }: { ligne: LigneAvecExercice; onClose: () => void }) {
+  const [blocs, setBlocs] = useState<LigneModele['blocs']>(ligne.blocs.map((b) => ({ ...b })) as LigneModele['blocs']);
+  const [repos, setRepos] = useState(ligne.reposSec);
+  const [superset, setSuperset] = useState<string>(ligne.superset ?? '');
+  const [consigne, setConsigne] = useState(ligne.consigne);
+  const [choix, setChoix] = useState(false);
+  const [blocActif, setBlocActif] = useState<0 | 1 | 2>(0);
+
+  const majBloc = (champ: keyof BlocCible, v: number) =>
+    setBlocs((anciens) => {
+      const suivant = anciens.map((b) => ({ ...b })) as LigneModele['blocs'];
+      suivant[blocActif][champ] = v;
+      if (champ === 'repsMin' && suivant[blocActif].repsMax < v) suivant[blocActif].repsMax = v;
+      if (champ === 'repsMax' && suivant[blocActif].repsMin > v) suivant[blocActif].repsMin = v;
+      return suivant;
+    });
+
+  async function enregistrer() {
+    await majLigne(ligne.id, { blocs, reposSec: repos, reposLabel: libelleRepos(repos), superset: superset || undefined, consigne });
+    onClose();
+  }
+
+  if (choix) {
+    return (
+      <ChoixExercice
+        titre="Changer l’exercice"
+        muscle={ligne.exercice.muscleCible}
+        exclure={[ligne.exercice.id]}
+        onClose={() => setChoix(false)}
+        onChoisir={async (e) => {
+          await changerExercice(ligne.id, e);
+          onClose();
+        }}
+      />
+    );
+  }
+
+  const b = blocs[blocActif];
+  return (
+    <Feuille titre={ligne.exercice.nom} onClose={onClose}>
+      <button type="button" class="btn fantome" onClick={() => setChoix(true)}>Changer l’exercice</button>
+      <div class="segment" role="tablist">
+        {(['Bloc 1', 'Bloc 2', 'Bloc 3'] as const).map((nom, i) => (
+          <button key={nom} type="button" role="tab" aria-selected={blocActif === i} class={blocActif === i ? 'on' : ''} onClick={() => setBlocActif(i as 0 | 1 | 2)}>{nom}</button>
+        ))}
+      </div>
+      <p class="aide">Bloc 1 = S1-S4, bloc 2 = S5-S8, bloc 3 = S9-S12. Les semaines de décharge gardent la moitié des séries.</p>
+      <Stepper compact label="Séries" valeur={b.series} pas={1} min={1} max={10} onChange={(v) => majBloc('series', v)} />
+      <Stepper compact label={ligne.unite === 'secondes' ? 'Durée mini' : 'Reps mini'} unite={ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMin} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMin', v)} />
+      <Stepper compact label={ligne.unite === 'secondes' ? 'Durée maxi' : 'Reps maxi'} unite={ligne.unite === 'secondes' ? 's' : undefined} valeur={b.repsMax} pas={ligne.unite === 'secondes' ? 5 : 1} min={1} max={300} onChange={(v) => majBloc('repsMax', v)} />
+      <Stepper compact label="Repos" unite={libelleRepos(repos)} valeur={repos} pas={15} min={15} max={600} onChange={setRepos} />
+      <div class="kicker petit-titre">Superset (enchaîné sans repos avec la même lettre)</div>
+      <Puces options={['A', 'B', 'C', 'D'] as const} valeur={superset as 'A' | 'B' | 'C' | 'D' | ''} onChange={setSuperset} />
+      <div class="kicker petit-titre">Consignes</div>
+      <textarea class="recherche zone" rows={4} value={consigne} onInput={(e) => setConsigne((e.currentTarget as HTMLTextAreaElement).value)} />
+      <button type="button" class="btn lime" onClick={enregistrer}>Enregistrer</button>
+    </Feuille>
+  );
+}

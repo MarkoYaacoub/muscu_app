@@ -6,14 +6,15 @@ interface Props {
   min?: number;
   max?: number;
   onChange: (v: number) => void;
+  compact?: boolean;
 }
 
 const arrondir = (v: number) => Math.round(v * 100) / 100;
 
-export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChange }: Props) {
+export function Stepper({ label, unite, valeur, pas, min = 0, max = 999, onChange, compact }: Props) {
   const borne = (v: number) => Math.min(max, Math.max(min, arrondir(v)));
   return (
-    <div class="champ">
+    <div class={`champ ${compact ? 'compact' : ''}`}>
       <div class="champ-tete">
         <span class="kicker">{label}</span>
         {unite && <span class="kicker light">{unite}</span>}

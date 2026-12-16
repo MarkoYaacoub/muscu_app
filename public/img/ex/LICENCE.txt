@@ -1,0 +1,2 @@
+Images de démonstration : free-exercise-db (https://github.com/yuhonas/free-exercise-db),
+publiées dans le domaine public (The Unlicense). Redimensionnées en 320 px.

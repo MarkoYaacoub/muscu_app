@@ -1,6 +1,6 @@
 {
   "name": "muscu",
-  "version": "0.2.1",
+  "version": "0.9.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -16,7 +16,8 @@
   "private": "true",
   "dependencies": {
     "dexie": "^4.4.7",
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "write-excel-file": "^4.1.17"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
