@@ -151,7 +151,7 @@ export function devinerMuscle(nom: string): string | undefined {
   return REGLES_MUSCLE.find(([r]) => r.test(t))?.[1];
 }
 
-const MUSCLES_CONNUS = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Trapèzes', 'Lombaires', 'Adducteurs', 'Cardio'];
+export const MUSCLES_CONNUS = ['Pecs', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Avant-bras', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Trapèzes', 'Lombaires', 'Adducteurs', 'Cardio'];
 const muscleDe = (c: Cellule) => {
   const t = norm(c);
   return t ? MUSCLES_CONNUS.find((m) => norm(m) === t || norm(m).startsWith(t) || t.startsWith(norm(m))) : undefined;

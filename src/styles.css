@@ -365,3 +365,5 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .logo-marque, .logo-nom { display: block; color: var(--paper); --logo-accent: var(--lime); }
 .logo-ligne { display: flex; align-items: center; gap: 14px; }
 .carte.a-propos p { margin: 10px 0 0; color: var(--mutedl); font-size: 14px; }
+
+.consigne-ia { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--trait, #3a382f); background: transparent; color: inherit; font: 12px/1.4 ui-monospace, Menlo, monospace; resize: vertical; }

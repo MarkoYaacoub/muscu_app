@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Feuille } from '../components/Feuille';
+import { CONSIGNE_IA } from '../consigneIA';
 import { Icone } from '../components/Icone';
 import { db } from '../db';
 import { changerSemaineActuelle, nouveauCycle } from '../edition';
@@ -21,6 +22,7 @@ export function Programme() {
   const [cycle, setCycle] = useState<'' | 'choix'>('');
   const [aImporter, setAImporter] = useState<{ p: ProgrammeImporte; r: Rapprochement[][] } | null>(null);
   const [importEnCours, setImportEnCours] = useState(false);
+  const [consigne, setConsigne] = useState<'' | 'copiee' | 'manuelle'>('');
 
   async function charger() {
     const c = await chargerProgramme();
@@ -86,6 +88,15 @@ export function Programme() {
       await partagerFichier(f.blob, f.nom);
     } catch (err) {
       setMessage(`Modèle indisponible : ${(err as Error).message}`);
+    }
+  }
+
+  async function copierConsigne() {
+    try {
+      await navigator.clipboard.writeText(CONSIGNE_IA);
+      setConsigne('copiee');
+    } catch {
+      setConsigne('manuelle'); // presse-papiers refusé : on affiche le texte à copier à la main
     }
   }
 
@@ -176,6 +187,14 @@ export function Programme() {
           <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={choisirFichier} />
         </label>
         <button type="button" class="btn fantome" onClick={telechargerModele}>Télécharger le modèle</button>
+        <p>Ton programme est dans un autre format, une photo ou un PDF ? Copie la consigne, colle-la dans ChatGPT, Claude ou autre avec ton programme : l’IA te rend un fichier Excel prêt à importer ici.</p>
+        <button type="button" class="btn fantome" onClick={copierConsigne}>{consigne === 'copiee' ? 'Consigne copiée ✓' : 'Copier la consigne pour une IA'}</button>
+        {consigne === 'manuelle' && (
+          <>
+            <p class="message">Copie automatique impossible : sélectionne le texte ci-dessous et copie-le.</p>
+            <textarea class="consigne-ia" readOnly rows={10} value={CONSIGNE_IA} onFocus={(e) => (e.currentTarget as HTMLTextAreaElement).select()} />
+          </>
+        )}
       </div>
 
       <div class="carte">

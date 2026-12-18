@@ -1,4 +1,5 @@
 // Import d'un programme Excel dans l'app, et modèle à télécharger (même format que le tableur du programme).
+import { LIGNES_CONSIGNE_IA } from './consigneIA';
 import { chargerCatalogue, type EntreeCatalogue } from './catalogue';
 import { db, type MuscuDB } from './db';
 import { lireClasseur, rapprocher, type Feuille, type ProgrammeImporte, type Rapprochement } from './importProgramme';
@@ -89,7 +90,10 @@ const MODE_EMPLOI = [
   ['4. Repos : 90 s, 2 min, 2-3 min. Colonnes facultatives : « Muscle » (Pecs, Dos, Épaules, Biceps, Triceps, Quadriceps, Ischios, Fessiers, Mollets, Abdos, Trapèzes) et « Superset » (même lettre = enchaînés sans repos).'],
   ['5. Onglet « Planning » facultatif : une ligne par semaine avec son bloc (« Bloc 1 — Fondations »), son type (Progression ou Décharge), les RIR et l’objectif. Sans lui : 4 semaines par bloc, la 4e en décharge.'],
   ['6. Dans l’app : Programme > Importer un programme Excel. Ton historique est conservé, l’ancien programme est archivé.'],
+  [''],
+  ['Pas envie de tout saisir ? L’onglet « Pour une IA » contient une consigne à coller dans ChatGPT, Claude… avec ton programme actuel : l’IA te rend un fichier prêt à importer.'],
 ];
+const ONGLETS_TEXTE = ['Mode d’emploi', 'Pour une IA'];
 
 /** Le programme en cours au format d'import (valeurs brutes, une feuille par onglet). */
 export function feuillesModele(charge: ProgrammeCharge): Feuille[] {
@@ -123,7 +127,7 @@ export function feuillesModele(charge: ProgrammeCharge): Feuille[] {
       ]),
     ],
   }));
-  return [{ sheet: 'Mode d’emploi', data: MODE_EMPLOI }, planning, ...seances];
+  return [{ sheet: 'Mode d’emploi', data: MODE_EMPLOI }, { sheet: 'Pour une IA', data: LIGNES_CONSIGNE_IA.map((l) => [l]) }, planning, ...seances];
 }
 
 export async function genererModele(charge: ProgrammeCharge): Promise<{ blob: Blob; nom: string }> {
@@ -132,11 +136,14 @@ export async function genererModele(charge: ProgrammeCharge): Promise<{ blob: Bl
     sheet: f.sheet,
     data: f.data.map((ligne, i) =>
       ligne.map((v) => {
-        const titre = f.sheet !== 'Mode d’emploi' ? i <= 1 : i === 0;
-        return titre ? { value: String(v ?? ''), fontWeight: 'bold' as const } : v === null || v === undefined || v === '' ? null : String(v);
+        const texteLong = ONGLETS_TEXTE.includes(f.sheet);
+        const titre = f.sheet === 'Mode d’emploi' ? i === 0 : f.sheet === 'Pour une IA' ? /^[A-ZÉÈ][^a-zé]{5,}/.test(String(ligne[0] ?? '').slice(0, 12)) : i <= 1;
+        if (titre) return { value: String(v ?? ''), fontWeight: 'bold' as const };
+        if (v === null || v === undefined || v === '') return null;
+        return texteLong ? { value: String(v), wrap: true } : String(v);
       }),
     ),
-    columns: f.sheet === 'Mode d’emploi' ? [{ width: 120 }] : f.sheet === 'Planning' ? [10, 26, 13, 13, 16, 60].map((width) => ({ width })) : [40, ...f.data[1]!.slice(1, -4).map(() => 16), 12, 70, 12, 9].map((width) => ({ width })),
+    columns: ONGLETS_TEXTE.includes(f.sheet) ? [{ width: 140 }] : f.sheet === 'Planning' ? [10, 26, 13, 13, 16, 60].map((width) => ({ width })) : [40, ...f.data[1]!.slice(1, -4).map(() => 16), 12, 70, 12, 9].map((width) => ({ width })),
   }));
   const blob = await ecrire(feuilles, { fontFamily: 'Arial', fontSize: 11 }).toBlob();
   return { blob, nom: `Modele programme 1more ${new Date().toISOString().slice(0, 10)}.xlsx` };

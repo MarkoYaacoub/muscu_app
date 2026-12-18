@@ -189,3 +189,38 @@ describe('cardio', () => {
     expect(await base.seriesRealisees.count()).toBe(1);
   });
 });
+
+
+describe('consigne pour une IA', () => {
+  it('l’exemple de la consigne est lu par l’import tel quel', async () => {
+    const { EXEMPLE_ENTETE, EXEMPLE_LIGNES } = await import('./consigneIA');
+    const p = lireClasseur([{ sheet: 'S1 Upper A', data: [['Upper A'], EXEMPLE_ENTETE, ...EXEMPLE_LIGNES] }], 'exemple.xlsx');
+    expect(p.avertissements).toEqual([]);
+    expect(p.seances).toHaveLength(1);
+    const l = p.seances[0]!.lignes;
+    expect(p.seances[0]!.nom).toBe('Upper A');
+    expect(l).toHaveLength(6);
+    expect(l[0]!.blocs[0]).toMatchObject({ series: 4, repsMin: 6, repsMax: 8, lourde: { series: 1, repsMin: 3, repsMax: 5 }, allegement: 0.9 });
+    expect(l[0]!.muscle).toBe('Pecs');
+    expect(l[1]!.cote).toBe('par bras');
+    expect(l[2]!.superset).toBe('A');
+    expect(l[3]!.superset).toBe('A');
+    expect(l[4]!.unite).toBe('secondes');
+    expect(l[5]).toMatchObject({ unite: 'cardio', nom: 'Cardio facile', options: ['Vélo', 'Elliptique'] });
+  });
+
+  it('le modèle contient l’onglet « Pour une IA » et reste lisible par l’import', async () => {
+    const base = new MuscuDB(`t-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    const charge = (await chargerProgramme(base))!;
+    const feuilles = feuillesModele(charge);
+    expect(feuilles.map((f) => f.sheet).slice(0, 2)).toEqual(['Mode d’emploi', 'Pour une IA']);
+    const consigne = feuilles[1]!.data.map((l) => String(l[0] ?? '')).join('\n');
+    expect(consigne).toContain('Pecs, Dos');
+    expect(consigne).toContain('1×3-5 + 3×6-8 (-10 %)');
+    const p = lireClasseur(feuilles, 'modele.xlsx');
+    expect(p.avertissements).toEqual([]);
+    expect(p.seances).toHaveLength(charge.seances.length);
+  });
+});

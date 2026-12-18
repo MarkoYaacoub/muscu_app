@@ -21,6 +21,8 @@ un onglet par séance avec une ligne d'en-tête « Exercice | Bloc 1 | Bloc 2…
 (+ « Muscle » et « Superset » facultatifs), et un onglet « Planning » facultatif
 (« Semaine | Bloc | Type | RIR composés | RIR isolations | Objectif »). Code : `src/importProgramme.ts`, `src/importer.ts`.
 
+Pour convertir un programme existant (photo, PDF, autre tableur), le bouton « Copier la consigne pour une IA » (et l'onglet « Pour une IA » du modèle) donne un texte à coller dans une IA avec le programme ; elle renvoie un fichier au bon format. Le texte et son exemple sont dans `src/consigneIA.ts`, l'exemple est vérifié par un test.
+
 Cardio : une durée en minutes dans les blocs (« 15 min », « 25-30 min », « 6×1 min ») fait de la ligne un exercice
 cardio ; les appareils au choix se notent après deux-points (« Cardio facile : vélo, elliptique ou marche inclinée »).
 Dans l'app, une ligne cardio se saisit en minutes + effort /10, avec l'appareil et un chrono, sans charge ni repos.
