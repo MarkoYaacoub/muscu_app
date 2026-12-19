@@ -3,13 +3,15 @@ import { debloquerAudio } from '../alerte';
 import { urlImage } from '../catalogue';
 import { ChoixExercice } from '../components/ChoixExercice';
 import { Corps } from '../components/Corps';
+import { CourbesSeries } from '../components/CourbesSeries';
 import { Icone } from '../components/Icone';
 import { Feuille, Puces } from '../components/Feuille';
 import { CarteRepos } from '../components/Repos';
 import { Stepper } from '../components/Stepper';
 import { db, lireReglages, REGLAGES_PAR_DEFAUT } from '../db';
+import { construireCourbes } from '../courbes';
 import { useNav } from '../nav';
-import { cible, infoSemaine, libelleCible, planSerie, rirDeRpe, rirTexte, rirVise, rpeDeRir, texteBloc, typeLigne } from '../planning';
+import { cible, infoSemaine, libelleCible, planSerie, rirDeRpe, rirVise, rpeDeRir, typeLigne } from '../planning';
 import { objectifs, type Objectifs } from '../progression';
 import { arreterRepos, lancerRepos } from '../repos';
 import {
@@ -50,6 +52,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const [flash, setFlash] = useState('');
   const [feuille, setFeuille] = useState<'' | 'remplacer' | 'demo'>('');
   const [portee, setPortee] = useState<'seance' | 'programme'>('seance');
+  const [selCourbe, setSelCourbe] = useState<{ cle: string; k: number }>();
   useEcranAllume(seance?.statut === 'en_cours');
 
   async function charger(prefill: boolean) {
@@ -200,6 +203,20 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     await charger(true);
   }
 
+  // Graphique série par série : dernière fois, aujourd'hui, objectif (pas pour le cardio).
+  const cleCourbe = `${ligne.id}:${series.length}`;
+  const enSaisie = saisieOuverte && !edition && !cardio;
+  const courbes = cardio
+    ? undefined
+    : construireCourbes({
+        avant: precedentes.map((x) => ({ charge: x.charge, reps: x.reps })),
+        faites: series.map((x) => ({ charge: x.charge, reps: x.reps })),
+        objectifs: (obj?.series ?? []).map((o) => ({ charge: o.charge, reps: o.reps })),
+        provisoire: enSaisie ? { numero, point: { charge: enSecondes ? 0 : charge, reps } } : undefined,
+        total: c.series,
+        duree: enSecondes,
+      });
+
   async function choisirRemplacant(e: Exercice) {
     await remplacer({ seance: seance!, ligne: ligne!, exercice: e, portee });
     setFeuille('');
@@ -265,24 +282,9 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
       <CarteRepos />
 
 
-      <div class="carte sombre compacte">
-        {cardio ? (
-          <div class="stats">
-            <div><strong>{libelleCible(ligne, info)}</strong><span>objectif</span></div>
-            <div><strong>3-4</strong><span>effort / 10</span></div>
-            <div><strong>Zone 2</strong><span>tu peux parler</span></div>
-          </div>
-        ) : (
-          <div class="stats">
-            <div><strong>{texteBloc(c, ligne, true)}</strong><span>objectif</span></div>
-            <div><strong>{rirTexte(info, typeLigne(ligne, ex.nom))}</strong><span>RIR visé</span></div>
-            <div><strong>{ligne.reposLabel}</strong><span>repos</span></div>
-          </div>
-        )}
-        {enPlateau && (
-          <p class="conseil">Plateau : 3 séances sans progrès sur cet exercice. Garde la charge et respecte le RIR visé. Si ça dure, change de variante au prochain bloc.</p>
-        )}
-      </div>
+      {enPlateau && (
+        <p class="aide">Plateau : 3 séances sans progrès sur cet exercice. Garde la charge et respecte le RIR visé. Si ça dure, change de variante au prochain bloc.</p>
+      )}
 
       <div class="carte">
         <div class="kicker">
@@ -316,7 +318,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
                 <Puces options={ligne.options} valeur={appareil} onChange={(v) => v && setAppareil(v)} />
               </>
             )}
-            <Stepper label="Durée" unite="min" valeur={reps} pas={1} min={1} max={240} onChange={setReps} clavier={false} />
+            <Stepper label="Durée" unite={`objectif ${libelleCible(ligne, info)}`} valeur={reps} pas={1} min={1} max={240} onChange={setReps} clavier={false} />
             <Stepper label="Effort /10" unite="zone 2 ≈ 3-4" valeur={rpe} pas={1} min={1} max={10} onChange={setRpe} clavier={false} />
             <button type="button" class="btn fantome" onClick={() => lancerRepos(reps * 60, ex.nom, 'cardio')}>Lancer un chrono de {reps} min</button>
           </>
@@ -349,10 +351,22 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
 
       {saisieOuverte && !edition && obj && series.length === 0 && <p class="aide">{obj.raison}.</p>}
       <div class="actions">
-        {(ex.visuel || ex.etapes.length > 0) && <button type="button" class="action" onClick={() => setFeuille('demo')}><Icone nom="demo" taille={16} />Démo</button>}
+        {(ex.visuel || ex.etapes.length > 0 || !cardio || ligne.consigne) && <button type="button" class="action" onClick={() => setFeuille('demo')}><Icone nom="demo" taille={16} />Démo</button>}
         {seance.statut === 'en_cours' && <button type="button" class="action" onClick={() => setFeuille('remplacer')}><Icone nom="remplacer" taille={16} epaisseur={2.2} />Remplacer</button>}
         <button type="button" class="action" onClick={() => nav.ouvrir({ type: 'exercice', exerciceId: ex.id })}><Icone nom="progression" taille={16} epaisseur={2.2} />Progression</button>
       </div>
+
+      {courbes && (
+        <div class="carte">
+          <div class="kicker">Série par série</div>
+          <CourbesSeries
+            donnees={courbes}
+            selection={selCourbe?.cle === cleCourbe ? selCourbe.k : Math.min(numero, courbes.points.length) - 1}
+            onSelect={(k) => setSelCourbe({ cle: cleCourbe, k })}
+            formater={(p) => (courbes.metrique === 'reps' ? `${p.reps}${unite}` : `${formatKg(p.charge)} kg × ${p.reps}`)}
+          />
+        </div>
+      )}
 
       {enSuperset && groupe.some((l) => faitesDe(l) > 0) && (
         <div class="carte">
@@ -417,20 +431,6 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         </div>
       )}
 
-      {!cardio && (
-        <div class="carte">
-          <div class="kicker">Muscles</div>
-          <Corps principal={ex.muscleCible} secondaires={ex.musclesSecondaires} />
-        </div>
-      )}
-
-      {ligne.consigne && (
-        <div class="carte">
-          <div class="kicker">Consignes du programme</div>
-          <p>{ligne.consigne}</p>
-        </div>
-      )}
-
       <div class="barre-bas">
         {saisieOuverte ? (
           <button type="button" class={`btn ${flash ? 'orange' : 'lime'}`} onClick={valider}>
@@ -452,7 +452,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         )}
       </div>
 
-      {feuille === 'demo' && <Demo nom={ex.nom} visuel={ex.visuel} etapes={ex.etapes} onClose={() => setFeuille('')} />}
+      {feuille === 'demo' && <Demo nom={ex.nom} visuel={ex.visuel} etapes={ex.etapes} principal={cardio ? undefined : ex.muscleCible} secondaires={ex.musclesSecondaires} consigne={ligne.consigne} onClose={() => setFeuille('')} />}
       {feuille === 'remplacer' && (
         <ChoixExercice
           titre="Remplacer par"
@@ -480,7 +480,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
 }
 
 /** Démo d'exécution (US22) : les deux positions en alternance et les étapes en texte. */
-function Demo({ nom, visuel, etapes, onClose }: { nom: string; visuel?: string; etapes: string[]; onClose: () => void }) {
+function Demo({ nom, visuel, etapes, principal, secondaires, consigne, onClose }: { nom: string; visuel?: string; etapes: string[]; principal?: string; secondaires: string[]; consigne?: string; onClose: () => void }) {
   const [image, setImage] = useState<0 | 1>(0);
   useEffect(() => {
     if (!visuel) return;
@@ -495,10 +495,25 @@ function Demo({ nom, visuel, etapes, onClose }: { nom: string; visuel?: string; 
           <figcaption>Image : free-exercise-db, domaine public</figcaption>
         </figure>
       )}
+      {consigne && (
+        <>
+          <div class="kicker demo-titre">Consignes du programme</div>
+          <p class="demo-texte">{consigne}</p>
+        </>
+      )}
       {etapes.length > 0 && (
-        <ol class="etapes">
-          {etapes.map((e) => <li key={e}>{e}</li>)}
-        </ol>
+        <>
+          <div class="kicker demo-titre">Installation et exécution</div>
+          <ol class="etapes">
+            {etapes.map((e) => <li key={e}>{e}</li>)}
+          </ol>
+        </>
+      )}
+      {principal && (
+        <>
+          <div class="kicker demo-titre">Muscles travaillés</div>
+          <Corps principal={principal} secondaires={secondaires} />
+        </>
       )}
     </Feuille>
   );
