@@ -11,6 +11,7 @@ import { creerSauvegarde, lireSauvegarde, nomFichier, partagerFichier, restaurer
 import type { Reglages as TReglages } from '../types';
 import { Diagnostic } from './Diagnostic';
 
+const BASES = ['Toutes séances', 'Dernière séance'] as const;
 const PAS = ['0,5', '1', '1,25', '2', '2,5', '5'] as const;
 
 export function Reglages() {
@@ -100,6 +101,8 @@ export function Reglages() {
         <p class="aide">Utilisé pour les exercices ajoutés au programme. Le repos de chaque exercice se règle dans Programme.</p>
         <div class="kicker petit-titre">Pas de charge (boutons + et −)</div>
         <Puces options={PAS} valeur={String(r.pasCharge).replace('.', ',') as (typeof PAS)[number]} onChange={(v) => v && maj({ pasCharge: Number(v.replace(',', '.')) })} />
+        <div class="kicker petit-titre">Objectifs calculés sur ta meilleure perf</div>
+        <Puces options={BASES} valeur={r.baseObjectif === 'derniere' ? 'Dernière séance' : 'Toutes séances'} onChange={(v) => v && maj({ baseObjectif: v === 'Dernière séance' ? 'derniere' : 'record' })} />
       </div>
 
       <div class="carte">

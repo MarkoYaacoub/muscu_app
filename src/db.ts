@@ -19,6 +19,7 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   id: 'reglages',
   reposSec: 90,
   pasCharge: 1,
+  baseObjectif: 'record',
   schemaVersion: SCHEMA_VERSION,
   chronoAuto: true,
   bip: true,

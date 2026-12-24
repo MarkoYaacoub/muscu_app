@@ -5,6 +5,7 @@ import { valeurPoint, type DonneesCourbes, type PointCourbe, type PointSerie } f
 type Courbe = 'avant' | 'actuel' | 'objectif';
 const COULEUR: Record<Courbe, string> = { avant: '#8f8b7e', actuel: '#14130f', objectif: '#ff4a1c' };
 const NOM: Record<Courbe, string> = { avant: 'Dernière fois', actuel: 'Aujourd’hui', objectif: 'Objectif' };
+const NOTE = { force: 'axe : max estimé en kg (charge, reps et RIR)', reps: 'axe : reps faites + RIR', duree: 'axe : secondes' };
 const L = 40, R = 14, T = 12, B = 26, W = 340, H = 168;
 
 function Marqueur({ type, x, y, creux }: { type: Courbe | 'provisoire'; x: number; y: number; creux?: boolean }) {
@@ -68,11 +69,8 @@ export function CourbesSeries({
   };
   const ordre: Courbe[] = ['avant', 'objectif', 'actuel'];
   const sel: PointCourbe | undefined = points[Math.min(selection, n - 1)];
-  const valeurs = (cle: Courbe) => {
-    const p = sel?.[cle] ?? (cle === 'actuel' ? sel?.provisoire : undefined);
-    return p ? formater(p) : '—';
-  };
-  const resume = points.map((pt) => `Série ${pt.numero} : ${(['avant', 'actuel', 'objectif'] as Courbe[]).map((c) => `${NOM[c]} ${pt[c] ? formater(pt[c]!) : 'aucune donnée'}`).join(', ')}`).join('. ');
+  const pointSel = (cle: Courbe) => sel?.[cle] ?? (cle === 'actuel' ? sel?.provisoire : undefined);
+  const resume = points.map((pt) => `Série ${pt.numero} : ${(['avant', 'actuel', 'objectif'] as Courbe[]).map((c) => `${NOM[c]} ${pt[c] ? `${formater(pt[c]!)}${metrique === 'duree' ? '' : ` à RIR ${pt[c]!.rir}`}` : 'aucune donnée'}`).join(', ')}`).join('. ');
 
   return (
     <div class="courbes">
@@ -114,11 +112,12 @@ export function CourbesSeries({
         {(['avant', 'actuel', 'objectif'] as Courbe[]).map((cle) => (
           <div key={cle}>
             <span class="nom"><Pastille type={cle} />{cle === 'actuel' && !sel?.actuel && sel?.provisoire ? 'En saisie' : NOM[cle]}</span>
-            <strong class={cle === 'actuel' && !sel?.actuel && sel?.provisoire ? 'prov' : ''}>{valeurs(cle)}</strong>
+            <strong class={cle === 'actuel' && !sel?.actuel && sel?.provisoire ? 'prov' : ''}>{pointSel(cle) ? formater(pointSel(cle)!) : '—'}</strong>
+            {pointSel(cle) && metrique !== 'duree' && <small>RIR {pointSel(cle)!.rir}</small>}
           </div>
         ))}
       </div>
-      <p class="courbes-note">Série {sel?.numero} · {metrique === 'volume' ? 'axe : charge × reps (kg)' : 'axe : reps ou secondes'} · touche une série pour comparer</p>
+      <p class="courbes-note">Série {sel?.numero} · {NOTE[metrique]} · touche une série pour comparer</p>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { MuscuDB } from './db';
 import { ajouterLigne, changerExercice, changerSemaineActuelle, deplacerLigne, libelleRepos, nouveauCycle, supprimerLigne } from './edition';
 import { construireClasseur, donneesExport, resumeSeries } from './exportExcel';
 import { semaineCourante } from './planning';
-import { ajouterSerie, chargerProgramme, demarrerSeance, lignesDeSeance, referenceExercice, remplacer, seriesDeLigne, seriesDeSeance, supprimerSerie } from './repo';
+import { ajouterSerie, chargerProgramme, demarrerSeance, lignesDeSeance, referenceExercice, referencesExercice, remplacer, seriesDeLigne, seriesDeSeance, supprimerSerie } from './repo';
 import { creerSauvegarde, lireSauvegarde, restaurer } from './sauvegarde';
 import { ensureSeed } from './seed';
 import { e1rm, parSeance, parSemaine, plateau, records, recordsBattus } from './stats';
@@ -191,5 +191,24 @@ describe('séance de référence', () => {
     await ajouterSerie({ seanceId: s4.id, exerciceId: 'ex-squat-barre', numero: 1, charge: 80, reps: 6, rpe: 6 }, base);
     const s5 = await demarrerSeance('prog-1', 'sm-lower-a', 5, base);
     expect((await referenceExercice('ex-squat-barre', s5.id, base)).map((s) => s.charge)).toEqual([90]);
+  });
+
+  it('donne la dernière séance et toutes les séances, sans décharge ni séance en cours', async () => {
+    const base = new MuscuDB(`test-${Math.random()}`);
+    await base.open();
+    await ensureSeed(base, new Date(2026, 11, 16));
+    let i = 0;
+    for (const [semaine, charges] of [[2, [100, 95]], [3, [90, 90]], [4, [140]], [5, [200]]] as const) {
+      const s = await demarrerSeance('prog-1', 'sm-lower-a', semaine, base);
+      for (const charge of charges) {
+        await ajouterSerie({ seanceId: s.id, exerciceId: 'ex-squat-barre', numero: ++i, charge, reps: 8, rpe: 8 }, base);
+        await new Promise((r) => setTimeout(r, 3));
+      }
+      if (semaine === 5) {
+        const r = await referencesExercice('ex-squat-barre', s.id, base);
+        expect(r.derniere.map((x) => x.charge)).toEqual([90, 90]);
+        expect(r.toutes.map((x) => x.charge).sort((a, b) => a - b)).toEqual([90, 90, 95, 100]);
+      }
+    }
   });
 });

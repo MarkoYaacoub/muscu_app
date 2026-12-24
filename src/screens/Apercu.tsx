@@ -33,6 +33,7 @@ export function Apercu({ modeleId }: { modeleId: string }) {
   }
 
   return (
+    <>
     <main class="avec-barre">
       <div class="haut">
         <button type="button" class="retour" onClick={nav.fermer}>← Retour</button>
@@ -66,11 +67,12 @@ export function Apercu({ modeleId }: { modeleId: string }) {
           Annuler : je la fais finalement
         </button>
       )}
+    </main>
       <div class="barre-bas">
         <button type="button" class="btn lime" onClick={lancer}>
           {statut === 'en_cours' ? 'Reprendre la séance' : statut === 'faite' ? 'Refaire la séance' : 'Commencer la séance'}
         </button>
       </div>
-    </main>
+    </>
   );
 }

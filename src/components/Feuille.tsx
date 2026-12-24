@@ -1,16 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
 import { Icone } from './Icone';
 
 /** Panneau qui monte du bas de l'écran (remplacement, démo, choix d'exercice). */
 export function Feuille({ titre, onClose, children }: { titre: string; onClose: () => void; children: ComponentChildren }) {
-  useEffect(() => {
-    const avant = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = avant;
-    };
-  }, []);
   return (
     <div class="voile" onClick={onClose}>
       <div class="feuille" role="dialog" aria-modal="true" aria-label={titre} onClick={(e) => e.stopPropagation()}>

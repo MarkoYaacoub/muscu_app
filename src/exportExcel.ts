@@ -3,7 +3,7 @@ import type { Row, Sheet } from 'write-excel-file/browser';
 import { db, type MuscuDB } from './db';
 import { resumeBlocs, rirDeRpe, texteBloc } from './planning';
 import { chargerProgramme, type ProgrammeCharge } from './repo';
-import { e1rm, parSeance, records } from './stats';
+import { e1rmSerie, parSeance, records } from './stats';
 import type { Exercice, SeanceRealisee, SerieRealisee } from './types';
 
 export interface DonneesExport {
@@ -54,7 +54,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
         cardio ? null : nombre(s.charge),
         cardio ? null : nombre(s.reps, '0'),
         cardio ? null : nombre(rirDeRpe(s.rpe)),
-        cardio ? null : nombre(e1rm(s.charge, s.reps), '0.0'),
+        cardio ? null : nombre(e1rmSerie(s), '0.0'),
         cardio ? nombre(s.reps, '0') : null,
         s.appareil ?? null,
         cardio ? nombre(s.rpe) : null,

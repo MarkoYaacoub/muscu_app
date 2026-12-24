@@ -177,30 +177,26 @@ export async function dernieresSeries(exerciceId: string, seanceCouranteId: stri
  * Les semaines de décharge sont sautées : on progresse à partir de la dernière vraie séance.
  */
 export async function referenceExercice(exerciceId: string, seanceCouranteId: string, base: MuscuDB = db): Promise<SerieRealisee[]> {
-  return (await referenceDetaillee(exerciceId, seanceCouranteId, base)).series;
+  return (await referencesExercice(exerciceId, seanceCouranteId, base)).derniere;
 }
 
-/** La séance de référence d'un exercice (la dernière hors décharge), avec sa semaine et son programme. */
-export async function referenceDetaillee(
+/** Séries de référence d'un exercice : la dernière séance et toutes les séances (hors décharge, sauf s'il n'y a que ça). */
+export async function referencesExercice(
   exerciceId: string,
   seanceCouranteId: string,
   base: MuscuDB = db,
-): Promise<{ series: SerieRealisee[]; seance?: SeanceRealisee; programme?: Programme }> {
-  const toutes = (await seriesExercice(exerciceId, base)).filter((s) => s.seanceRealiseeId !== seanceCouranteId);
-  const seances = new Map((await base.seancesRealisees.bulkGet([...new Set(toutes.map((s) => s.seanceRealiseeId))])).flatMap((x) => (x ? [[x.id, x] as const] : [])));
+): Promise<{ derniere: SerieRealisee[]; toutes: SerieRealisee[] }> {
+  const series = (await seriesExercice(exerciceId, base)).filter((s) => s.seanceRealiseeId !== seanceCouranteId);
+  const seances = new Map((await base.seancesRealisees.bulkGet([...new Set(series.map((s) => s.seanceRealiseeId))])).flatMap((x) => (x ? [[x.id, x] as const] : [])));
   const programmes = new Map((await base.programmes.toArray()).map((p) => [p.id, p]));
-  const enDecharge = (id: string) => {
-    const s = seances.get(id);
-    return s ? infoSemaine(s.semaine, programmes.get(s.programmeId)).decharge : false;
+  const enDecharge = (s: SerieRealisee) => {
+    const seance = seances.get(s.seanceRealiseeId);
+    return seance ? infoSemaine(seance.semaine, programmes.get(seance.programmeId)).decharge : false;
   };
-  const ordre = [...new Set([...toutes].sort((a, b) => b.horodatage - a.horodatage).map((s) => s.seanceRealiseeId))];
-  const choisie = ordre.find((id) => !enDecharge(id)) ?? ordre[0];
-  const seance = choisie ? seances.get(choisie) : undefined;
-  return {
-    series: toutes.filter((s) => s.seanceRealiseeId === choisie).sort((a, b) => a.numero - b.numero),
-    seance,
-    programme: seance ? programmes.get(seance.programmeId) : undefined,
-  };
+  const vraies = series.filter((s) => !enDecharge(s));
+  const toutes = vraies.length ? vraies : series;
+  const recente = toutes.reduce<SerieRealisee | undefined>((a, s) => (!a || s.horodatage > a.horodatage ? s : a), undefined);
+  return { toutes, derniere: toutes.filter((s) => s.seanceRealiseeId === recente?.seanceRealiseeId).sort((a, b) => a.numero - b.numero) };
 }
 
 export function seriesExercice(exerciceId: string, base: MuscuDB = db): Promise<SerieRealisee[]> {

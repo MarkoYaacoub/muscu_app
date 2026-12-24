@@ -157,3 +157,15 @@ export function semaineCourante(dateDebut: string, aujourdhui: Date, nbSemaines 
   const semaine = Math.floor((jour - debut) / (7 * 86_400_000)) + 1;
   return Math.min(nbSemaines, Math.max(1, semaine));
 }
+
+/**
+ * L'exercice à ouvrir après celui-ci : le partenaire de superset, sinon le prochain pas terminé.
+ * 'debut' : dans l'ordre de la séance depuis le début (on revient sur ceux qu'on a sautés).
+ * 'avant' : à partir de l'exercice en cours, puis en reprenant au début.
+ */
+export function exerciceSuivant<L extends { id: string; superset?: string }>(lignes: L[], courante: L, aFaire: (l: L) => boolean, sens: 'debut' | 'avant'): L | undefined {
+  const i = lignes.findIndex((l) => l.id === courante.id);
+  const enAvant = [...lignes.slice(i + 1), ...lignes.slice(0, i)].filter(aFaire);
+  const partenaire = courante.superset ? enAvant.find((l) => l.superset === courante.superset) : undefined;
+  return partenaire ?? (sens === 'avant' ? enAvant[0] : lignes.find((l) => l.id !== courante.id && aFaire(l)));
+}

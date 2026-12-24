@@ -1,16 +1,14 @@
-// Règles du moteur de progression (reprises des tests de progression.mjs du programme, adaptées à l'app).
+// Règles du moteur d'objectifs : toujours un cran au-dessus de la meilleure perf, RIR compris.
 import { describe, expect, it } from 'vitest';
-import { cible, infoSemaine, rirTexte, rirVise, texteBloc, typeLigne } from './planning';
-import { chargePourReps, maxEstime, objectifs, suggerer, type Contexte } from './progression';
+import { cible, exerciceSuivant, infoSemaine, rirTexte, rirVise, texteBloc, typeLigne } from './planning';
+import { battre, chargePourReps, maxEstime, meilleurePerf, objectifs, valeurPerf, type Contexte } from './progression';
 import { parseBloc } from './seed';
 import type { BlocCible, SerieRealisee } from './types';
 
-const rpe = (rir: number) => 10 - rir;
-const serie = (numero: number, charge: number, reps: number, rir: number): SerieRealisee => ({
-  id: `${numero}-${Math.random()}`, seanceRealiseeId: 's', exerciceId: 'ex', numero, charge, reps, rpe: rpe(rir), horodatage: numero,
+const serie = (numero: number, charge: number, reps: number, rir: number, horodatage = numero): SerieRealisee => ({
+  id: `${numero}-${Math.random()}`, seanceRealiseeId: 's', exerciceId: 'ex', numero, charge, reps, rpe: 10 - rir, horodatage,
 });
-const series = (n: number, charge: number, reps: number, rir: number) => Array.from({ length: n }, (_, i) => serie(i + 1, charge, reps, rir));
-const ctx = (p: Partial<Contexte> = {}): Contexte => ({ rirAvant: 2, rirApres: 2, pas: 2.5, decharge: false, lourdesAvant: 0, ...p });
+const ctx = (p: Partial<Contexte> = {}): Contexte => ({ rir: 2, pas: 1, decharge: false, ...p });
 const vise = (o?: { series: { charge: number; reps: number }[] }) => o?.series.map((s) => `${s.charge}x${s.reps}`);
 const c3 = { series: 3, repsMin: 6, repsMax: 10 };
 
@@ -21,87 +19,141 @@ describe('max estimé avec le RIR', () => {
   });
 });
 
-describe('prochaine charge et reps', () => {
-  it('haut de fourchette partout : +1 cran, on repart du bas', () => {
-    const r = suggerer(series(3, 90, 10, 2), 6, 10, ctx())!;
-    expect(r).toMatchObject({ action: 'monter', charge: 92.5, reps: [6, 6, 6] });
+describe('meilleure perf', () => {
+  it('le RIR compte : 24 × 8 à RIR 3 bat 24 × 9 à RIR 1', () => {
+    expect(meilleurePerf([serie(1, 24, 9, 1), serie(2, 24, 8, 3)])).toMatchObject({ reps: 8, rpe: 7 });
   });
-
-  it('dans la fourchette : même charge, une rep de plus par série', () => {
-    const r = suggerer([serie(1, 90, 8, 2), serie(2, 90, 8, 2), serie(3, 90, 7, 2)], 6, 10, ctx())!;
-    expect(r).toMatchObject({ action: 'garder', charge: 90, reps: [9, 9, 8] });
+  it('une seule série plus lourde suffit, même si les autres sont plus légères', () => {
+    expect(meilleurePerf([serie(1, 24, 8, 2), serie(2, 28, 8, 2), serie(3, 24, 8, 2)])!.charge).toBe(28);
   });
-
-  it('semaine suivante plus exigeante (RIR 3 → 2) : une rep de plus permise', () => {
-    expect(suggerer(series(3, 90, 8, 3), 6, 10, ctx({ rirAvant: 3, rirApres: 2 }))).toMatchObject({ action: 'garder', reps: [9, 9, 9] });
+  it('à valeur égale : le plus de reps faites, puis la plus récente', () => {
+    expect(meilleurePerf([serie(1, 24, 8, 3), serie(2, 24, 10, 1)])!.reps).toBe(10);
+    expect(meilleurePerf([serie(1, 24, 8, 2, 100), serie(2, 24, 8, 2, 50)])!.horodatage).toBe(100);
   });
-
-  it('beaucoup plus facile que prévu (RIR 4 pour 2 visé) : charge recalculée, environ +5 %', () => {
-    const r = suggerer(series(3, 80, 8, 4), 6, 10, ctx())!;
-    expect(r.action).toBe('monter');
-    expect(r.charge).toBeGreaterThan(80);
-    expect(r.charge).toBeLessThanOrEqual(88);
-  });
-
-  it('à l’échec sous la fourchette alors que RIR 2 était visé : on baisse', () => {
-    const r = suggerer(series(3, 100, 4, 0), 6, 10, ctx())!;
-    expect(r.action).toBe('baisser');
-    expect(r.charge).toBeLessThan(100);
-    expect(r.charge).toBeGreaterThanOrEqual(92.5);
-  });
-
-  it('à l’échec mais dans la fourchette : pas de montée', () => {
-    const r = suggerer(series(3, 90, 8, 0), 6, 10, ctx())!;
-    expect(r.charge).toBeLessThanOrEqual(90);
-  });
-
-  it('charge légère : la hausse n’est jamais bloquée par le plafond de +10 %', () => {
-    expect(suggerer(series(3, 10, 12, 5), 8, 12, ctx())!.charge).toBe(12.5);
-  });
-
-  it('au poids du corps : pas de lest proposé, une rep de plus', () => {
-    expect(suggerer(series(3, 0, 8, 2), 6, 12, ctx())).toMatchObject({ charge: 0, reps: [9, 9, 9] });
-  });
-
-  it('avec le cran de 1 kg des réglages', () => {
-    expect(suggerer(series(3, 30, 12, 2), 8, 12, ctx({ pas: 1 }))).toMatchObject({ action: 'monter', charge: 31, reps: [8, 8, 8] });
+  it('rien de fait : pas de perf, pas d’objectif', () => {
+    expect(meilleurePerf([])).toBeUndefined();
+    expect(objectifs([serie(1, 24, 0, 2)], c3, ctx())).toBeUndefined();
   });
 });
 
-describe('objectifs de chaque série', () => {
-  it('même charge et une rep de plus, série par série', () => {
-    const o = objectifs([serie(1, 80, 10, 2), serie(2, 80, 9, 2), serie(3, 80, 8, 2)], c3, ctx())!;
-    expect(vise(o)).toEqual(['80x10', '80x10', '80x9']);
-    expect(o.series[1]!.precedente?.reps).toBe(9);
+describe('objectif de chaque série', () => {
+  it('toutes les séries visent un cran au-dessus de la meilleure, pas de leur propre série', () => {
+    const o = objectifs([serie(1, 24, 8, 2), serie(2, 24, 7, 2), serie(3, 24, 6, 2)], c3, ctx())!;
+    expect(vise(o)).toEqual(['24x9', '24x9', '24x9']);
+    expect(o).toMatchObject({ action: 'garder', rir: 2 });
+    expect(o.raison).toContain('24 kg × 8 à RIR 2');
   });
 
-  it('décharge : -10 %, bas de fourchette', () => {
-    expect(objectifs(series(3, 90, 8, 2), { series: 2, repsMin: 6, repsMax: 10 }, ctx({ decharge: true, rirApres: 4 }))!.series[0]).toMatchObject({ charge: 80, reps: 6 });
+  it('la meilleure série seule plus lourde donne la charge (avant, elle était ignorée)', () => {
+    expect(vise(objectifs([serie(1, 24, 8, 2), serie(2, 28, 7, 2), serie(3, 24, 8, 2)], c3, ctx()))).toEqual(['28x8', '28x8', '28x8']);
   });
 
-  it('bloc 3 : première série lourde déduite du max estimé, séries allégées à -10 %', () => {
-    // 100 kg × 8 à RIR 2 = max estimé ≈ 133 kg : 4 reps à RIR 2 se font vers 110 kg
-    const bloc = parseBloc('1×3-5 + 3×6-8 (-10 %)');
-    const o = objectifs(series(3, 100, 8, 2), bloc, ctx())!;
+  it('un vieux record compte autant que la dernière séance', () => {
+    expect(objectifs([serie(1, 30, 8, 2, 10), serie(1, 26, 8, 2, 999)], c3, ctx())!.series[0]).toMatchObject({ charge: 30, reps: 9 });
+  });
+
+  it('ramène la perf au RIR visé', () => {
+    // 8 reps à RIR 3 = 9 reps à RIR 2 : on vise 10. 10 reps à l'échec = 8 à RIR 2 : on vise 9.
+    expect(objectifs([serie(1, 24, 8, 3)], c3, ctx())!.series[0]).toMatchObject({ charge: 24, reps: 10 });
+    expect(objectifs([serie(1, 24, 10, 0)], c3, ctx())!.series[0]).toMatchObject({ charge: 24, reps: 9 });
+  });
+
+  it('haut de fourchette : la charge monte, et l’objectif reste au-dessus de la meilleure perf', () => {
+    const o = objectifs([serie(1, 24, 10, 2)], c3, ctx())!;
+    expect(o.action).toBe('monter');
+    expect(o.series[0]).toMatchObject({ charge: 25, reps: 9 }); // 25 × 8 vaudrait un peu moins que 24 × 10
+  });
+
+  it('jamais plus de +10 % d’un coup, sauf si le cran est plus gros', () => {
+    expect(battre(serie(1, 60, 10, 6), 6, 10, ctx()).charge).toBeLessThanOrEqual(66);
+    expect(battre(serie(1, 10, 12, 5), 8, 12, ctx({ pas: 2.5 })).charge).toBe(12.5);
+  });
+
+  it('à l’échec en bas de fourchette : charge un peu plus basse pour tenir le RIR', () => {
+    const o = objectifs([serie(1, 100, 6, 0)], c3, ctx())!;
+    expect(o.action).toBe('baisser');
+    expect(o.series[0]).toMatchObject({ charge: 97, reps: 6 });
+  });
+
+  it('propriété : dans la fourchette, l’objectif dépasse toujours la meilleure perf, d’un cran au plus', () => {
+    for (const charge of [12, 24, 47.5, 80, 120])
+      for (let reps = 5; reps <= 12; reps++)
+        for (let rir = 0; rir <= 4; rir++)
+          for (const rirCible of [1, 2, 3]) {
+            const m = serie(1, charge, reps, rir);
+            const v = battre(m, 6, 10, ctx({ rir: rirCible }));
+            expect(v.reps).toBeGreaterThanOrEqual(6);
+            expect(v.reps).toBeLessThanOrEqual(10);
+            const avant = valeurPerf(charge, reps, rir);
+            const apres = valeurPerf(v.charge, v.reps, rirCible);
+            const plafonne = v.reps === 10 && v.charge >= Math.round(charge * 1.1) - 0.5;
+            if (!plafonne && charge >= 24) {
+              expect(apres).toBeGreaterThan(avant);
+              expect(apres).toBeLessThan(avant * 1.06);
+            }
+          }
+  });
+
+  it('au poids du corps : une rep de plus, jusqu’au haut de fourchette', () => {
+    expect(vise(objectifs([serie(1, 0, 8, 2), serie(2, 0, 6, 2)], { ...c3, repsMax: 12 }, ctx()))).toEqual(['0x9', '0x9', '0x9']);
+    expect(objectifs([serie(1, 0, 12, 2)], { ...c3, repsMax: 12 }, ctx())!.raison).toContain('lest');
+  });
+
+  it('décharge : au moins -10 %, bas de fourchette, et vraiment facile même après un record lourd', () => {
+    expect(objectifs([serie(1, 90, 8, 2)], { series: 2, repsMin: 6, repsMax: 10 }, ctx({ decharge: true, rir: 4 }))!.series).toEqual([
+      { numero: 1, charge: 81, reps: 6 },
+      { numero: 2, charge: 81, reps: 6 },
+    ]);
+    const apresLourd = objectifs([serie(1, 110, 4, 1)], { series: 2, repsMin: 6, repsMax: 8 }, ctx({ decharge: true, rir: 4 }))!.series[0]!;
+    expect(apresLourd.charge * (1 + 10 / 30)).toBeLessThanOrEqual(maxEstime(110, 4, 1) + 0.01);
+  });
+});
+
+describe('bloc avec série lourde', () => {
+  const bloc = parseBloc('1×3-5 + 3×6-8 (-10 %)');
+
+  it('première fois : lourde déduite du max estimé, séries allégées à -10 %', () => {
+    // 100 kg × 8 à RIR 2 = max estimé ≈ 133 kg : 4 reps à RIR 2 se font vers 111 kg
+    const o = objectifs([serie(1, 100, 8, 2)], bloc, ctx())!;
     expect(o.action).toBe('debut-lourde');
-    expect(o.series).toHaveLength(4);
-    expect(o.series[0]).toMatchObject({ charge: 110, reps: 4, lourde: true });
-    expect(o.series[1]!.charge).toBe(100); // 110 × 0,9 = 99 → 100 au cran de 2,5
-    expect(o.series[1]!.reps).toBeGreaterThanOrEqual(6);
-    expect(o.series[1]!.reps).toBeLessThanOrEqual(8);
+    expect(o.series[0]).toMatchObject({ charge: 111, reps: 4, lourde: true });
+    expect(o.series.slice(1).map((s) => s.charge)).toEqual([100, 100, 100]);
+    for (const s of o.series.slice(1)) expect(s.reps).toBeGreaterThanOrEqual(6);
   });
 
-  it('bloc 3, deuxième passage : la série lourde pilote la progression', () => {
-    const bloc = parseBloc('1×3-5 + 3×6-8 (-10 %)');
-    const derniere = [serie(1, 110, 5, 2), serie(2, 99, 8, 2), serie(3, 99, 8, 2), serie(4, 99, 8, 2)];
-    const o = objectifs(derniere, bloc, ctx({ lourdesAvant: 1 }))!;
-    expect(o.series[0]).toMatchObject({ charge: 112.5, reps: 3, lourde: true });
-    expect(o.series[1]!.charge).toBe(102.5); // 112,5 × 0,9 = 101,25 → 102,5
+  it('ensuite : on bat la meilleure série lourde', () => {
+    const o = objectifs([serie(1, 110, 5, 2), serie(2, 99, 8, 2), serie(3, 99, 8, 2)], bloc, ctx())!;
+    expect(o.series[0]).toMatchObject({ charge: 111, reps: 5, lourde: true });
+    expect(o.series[1]!.charge).toBe(100);
   });
 
-  it('nouveau cycle après le bloc 3 : on repart des séries allégées', () => {
-    const derniere = [serie(1, 110, 5, 2), serie(2, 100, 8, 2), serie(3, 100, 8, 2), serie(4, 100, 8, 2)];
-    expect(vise(objectifs(derniere, c3, ctx({ lourdesAvant: 1 })))).toEqual(['100x9', '100x9', '100x9']);
+  it('une série lourde ratée ne fait pas oublier la meilleure perf', () => {
+    const o = objectifs([serie(1, 100, 8, 2), serie(1, 111, 3, 0)], bloc, ctx())!;
+    expect(o.series[0]).toMatchObject({ charge: 111, reps: 4 });
+  });
+});
+
+describe('exercice suivant', () => {
+  const l = (id: string, superset?: string) => ({ id, superset });
+  const lignes = [l('1'), l('2'), l('3', 'A'), l('4', 'A'), l('5')];
+  const sauf = (...faits: string[]) => (x: { id: string }) => !faits.includes(x.id);
+
+  it('bouton du bas : revient au premier exercice sauté', () => {
+    expect(exerciceSuivant(lignes, lignes[4]!, sauf('1', '3', '4', '5'), 'debut')?.id).toBe('2');
+    expect(exerciceSuivant(lignes, lignes[1]!, sauf('2'), 'debut')?.id).toBe('1');
+  });
+  it('rien de sauté : on avance', () => {
+    expect(exerciceSuivant(lignes, lignes[0]!, sauf('1'), 'debut')?.id).toBe('2');
+  });
+  it('en superset, le partenaire d’abord', () => {
+    expect(exerciceSuivant(lignes, lignes[2]!, sauf('3'), 'debut')?.id).toBe('4');
+  });
+  it('bouton du haut : va vers l’avant, puis reprend au début', () => {
+    expect(exerciceSuivant(lignes, lignes[1]!, () => true, 'avant')?.id).toBe('3');
+    expect(exerciceSuivant(lignes, lignes[4]!, () => true, 'avant')?.id).toBe('1');
+  });
+  it('tout est fait : plus rien', () => {
+    expect(exerciceSuivant(lignes, lignes[0]!, () => false, 'debut')).toBeUndefined();
   });
 });
 

@@ -11,14 +11,14 @@ import { Stepper } from '../components/Stepper';
 import { db, lireReglages, REGLAGES_PAR_DEFAUT } from '../db';
 import { construireCourbes } from '../courbes';
 import { useNav } from '../nav';
-import { cible, infoSemaine, libelleCible, planSerie, rirDeRpe, rirVise, rpeDeRir, typeLigne } from '../planning';
+import { cible, exerciceSuivant, infoSemaine, libelleCible, planSerie, rirDeRpe, rirVise, rpeDeRir, typeLigne } from '../planning';
 import { objectifs, type Objectifs } from '../progression';
 import { arreterRepos, lancerRepos } from '../repos';
 import {
   ajouterSerie,
   lignesDeSeance,
   modifierSerie,
-  referenceDetaillee,
+  referencesExercice,
   remplacer,
   seriesDeLigne,
   seriesDeSeance,
@@ -67,19 +67,13 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     setToutes(series);
     setReglages(r);
     if (!ligne) return;
-    const reference = await referenceDetaillee(ligne.exercice.id, s.id);
-    const ref = reference.series;
+    const { derniere: ref, toutes: historique } = await referencesExercice(ligne.exercice.id, s.id);
     setPrecedentes(ref);
     const info = infoSemaine(s.semaine, l?.charge.programme);
     const c = cible(ligne, info);
-    const type = typeLigne(ligne, ligne.exercice.nom);
-    // La dernière fois : son RIR visé et ses séries lourdes éventuelles.
-    const infoAvant = reference.seance ? infoSemaine(reference.seance.semaine, reference.programme) : info;
-    const lourdesAvant = reference.seance ? (cible(ligne, infoAvant).lourde?.series ?? 0) : 0;
-    const o =
-      ligne.unite === 'reps'
-        ? objectifs(ref, c, { rirAvant: rirVise(infoAvant, type), rirApres: rirVise(info, type), pas: r.pasCharge, decharge: info.decharge, lourdesAvant })
-        : undefined;
+    const rir = rirVise(info, typeLigne(ligne, ligne.exercice.nom));
+    // L'objectif part de la meilleure perf : toutes séances confondues, ou la dernière seulement (Réglages).
+    const o = ligne.unite === 'reps' ? objectifs(r.baseObjectif === 'derniere' ? ref : historique, c, { rir, pas: r.pasCharge, decharge: info.decharge }) : undefined;
     setObj(o);
     // Plateau : calculé sur les vraies séances (hors décharge) de cet exercice.
     const historiqueEx = (await seriesExercice(ligne.exercice.id)).filter((x) => x.seanceRealiseeId !== s.id);
@@ -97,7 +91,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     setReps(prochaine?.reps ?? ref[miennes.length]?.reps ?? derniere?.reps ?? c.repsMin);
     const cardio = ligne.unite === 'cardio';
     if (cardio) setReps(c.repsMin);
-    const depart = Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeDeRir(rirVise(info, type))));
+    const depart = Math.round(derniere?.rpe ?? (cardio ? (ref[0]?.rpe ?? 4) : rpeDeRir(rir)));
     setRpe(cardio ? depart : Math.min(10, Math.max(4, depart))); // RIR 0 à 6
     setAppareil(derniere?.appareil ?? ref[0]?.appareil ?? ligne.options?.[0] ?? '');
     const arrivee = aLArrivee;
@@ -133,14 +127,15 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   const complet = series.length >= c.series;
   const saisieOuverte = !complet || enPlus || edition !== null;
   const objectifSerie = obj?.series[numero - 1];
-  const precedenteSerie = objectifSerie?.precedente ?? precedentes[numero - 1];
+  const precedenteSerie = precedentes[numero - 1];
   const faitesDe = (l: LigneAvecExercice) => seriesDeLigne(toutes, l).length;
   const ex = ligne.exercice;
 
-  // Exercice suivant : d'abord le partenaire de superset, puis le prochain non terminé.
-  const i = lignes.findIndex((l) => l.id === ligne.id);
-  const restants = [...lignes.slice(i + 1), ...lignes.slice(0, i)].filter((l) => faitesDe(l) < cible(l, info).series);
-  const partenaire = ligne.superset ? restants.find((l) => l.superset === ligne.superset) : undefined;
+  // Bouton du bas (exercice fini) : le premier exercice pas terminé dans l'ordre de la séance, donc d'abord ceux sautés avant.
+  // « Suivant → » en haut sert à parcourir : il va toujours vers l'avant, sinon on tournerait en rond entre deux exercices.
+  const aFaire = (l: LigneAvecExercice) => faitesDe(l) < cible(l, info).series;
+  const suivante = exerciceSuivant(lignes, ligne, aFaire, 'debut');
+  const enAvant = exerciceSuivant(lignes, ligne, aFaire, 'avant');
 
   // Superset : les exercices de la même lettre, dans l'ordre de la séance, sur un seul écran.
   const groupe = ligne.superset && !cardio ? lignes.filter((l) => l.superset === ligne.superset) : [];
@@ -157,7 +152,6 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
     return { suivant: aReprendre, repos: true };
   }
   const apresCelleCi = enSuperset && !edition ? apresSerie(numero) : undefined;
-  const suivante = partenaire ?? restants[0];
   const allerA = (l?: LigneAvecExercice) => (l ? nav.remplacer({ type: 'fiche', seanceId, ligneId: l.id }) : nav.remplacer({ type: 'seance', id: seanceId, fin: true }));
 
   async function valider() {
@@ -206,13 +200,14 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   // Graphique série par série : dernière fois, aujourd'hui, objectif (pas pour le cardio).
   const cleCourbe = `${ligne.id}:${series.length}`;
   const enSaisie = saisieOuverte && !edition && !cardio;
+  const point = (x: SerieRealisee) => ({ charge: x.charge, reps: x.reps, rir: rirDeRpe(x.rpe) });
   const courbes = cardio
     ? undefined
     : construireCourbes({
-        avant: precedentes.map((x) => ({ charge: x.charge, reps: x.reps })),
-        faites: series.map((x) => ({ charge: x.charge, reps: x.reps })),
-        objectifs: (obj?.series ?? []).map((o) => ({ charge: o.charge, reps: o.reps })),
-        provisoire: enSaisie ? { numero, point: { charge: enSecondes ? 0 : charge, reps } } : undefined,
+        avant: precedentes.map(point),
+        faites: series.map(point),
+        objectifs: (obj?.series ?? []).map((o) => ({ charge: o.charge, reps: o.reps, rir: obj!.rir })),
+        provisoire: enSaisie ? { numero, point: { charge, reps, rir: rirDeRpe(rpe) } } : undefined,
         total: c.series,
         duree: enSecondes,
       });
@@ -224,10 +219,11 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
   }
 
   return (
+    <>
     <main class="avec-barre">
       <div class="haut">
         <button type="button" class="retour" onClick={() => nav.remplacer({ type: 'seance', id: seanceId })}>← La séance</button>
-        <button type="button" class="retour" onClick={() => allerA(suivante)}>{suivante ? 'Suivant →' : 'Terminer →'}</button>
+        <button type="button" class="retour" onClick={() => allerA(enAvant)}>{enAvant ? 'Suivant →' : 'Terminer →'}</button>
       </div>
       <div class="pad">
         {enSuperset ? (
@@ -302,10 +298,10 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
               </div>
             )}
             {objectifSerie && (
-              <button type="button" class="vise" onClick={() => { setCharge(objectifSerie.charge); setReps(objectifSerie.reps); }}>
+              <button type="button" class="vise" aria-label={`Reprendre l’objectif : ${formatKg(objectifSerie.charge)} kg × ${objectifSerie.reps} à RIR ${obj!.rir}`} onClick={() => { setCharge(objectifSerie.charge); setReps(objectifSerie.reps); setRpe(rpeDeRir(obj!.rir)); }}>
                 <span>À viser</span>
                 <strong>{formatKg(objectifSerie.charge)} kg × {objectifSerie.reps}</strong>
-                <small>Toucher pour reprendre</small>
+                <small>RIR {obj!.rir} · reprendre</small>
               </button>
             )}
           </div>
@@ -349,7 +345,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         {!saisieOuverte && <button type="button" class="btn fantome" onClick={() => setEnPlus(true)}>{cardio ? 'Ajouter du cardio en plus' : 'Ajouter une série en plus'}</button>}
       </div>
 
-      {saisieOuverte && !edition && obj && series.length === 0 && <p class="aide">{obj.raison}.</p>}
+      {saisieOuverte && !edition && obj && <p class="aide">{obj.raison}.</p>}
       <div class="actions">
         {(ex.visuel || ex.etapes.length > 0 || !cardio || ligne.consigne) && <button type="button" class="action" onClick={() => setFeuille('demo')}><Icone nom="demo" taille={16} />Démo</button>}
         {seance.statut === 'en_cours' && <button type="button" class="action" onClick={() => setFeuille('remplacer')}><Icone nom="remplacer" taille={16} epaisseur={2.2} />Remplacer</button>}
@@ -363,7 +359,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
             donnees={courbes}
             selection={selCourbe?.cle === cleCourbe ? selCourbe.k : Math.min(numero, courbes.points.length) - 1}
             onSelect={(k) => setSelCourbe({ cle: cleCourbe, k })}
-            formater={(p) => (courbes.metrique === 'reps' ? `${p.reps}${unite}` : `${formatKg(p.charge)} kg × ${p.reps}`)}
+            formater={(p) => (courbes.metrique === 'force' ? `${formatKg(p.charge)} kg × ${p.reps}` : `${p.reps}${unite || ' reps'}`)}
           />
         </div>
       )}
@@ -431,6 +427,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
         </div>
       )}
 
+    </main>
       <div class="barre-bas">
         {saisieOuverte ? (
           <button type="button" class={`btn ${flash ? 'orange' : 'lime'}`} onClick={valider}>
@@ -475,7 +472,7 @@ export function Fiche({ seanceId, ligneId }: { seanceId: string; ligneId: string
           }
         />
       )}
-    </main>
+    </>
   );
 }
 

@@ -1,11 +1,13 @@
 // Calculs de progression, purs et testables.
+import { rirDe } from './progression';
 import type { SeanceRealisee, SerieRealisee } from './types';
 
-/** Charge maximale estimée sur 1 rep (formule d'Epley). */
-export function e1rm(charge: number, reps: number): number {
+/** Charge maximale estimée sur 1 rep (formule d'Epley), en comptant les reps gardées en réserve. */
+export function e1rm(charge: number, reps: number, rir = 0): number {
   if (reps <= 0 || charge <= 0) return 0;
-  return reps === 1 ? charge : charge * (1 + reps / 30);
+  return reps + rir === 1 ? charge : charge * (1 + (reps + rir) / 30);
 }
+export const e1rmSerie = (s: SerieRealisee) => e1rm(s.charge, s.reps, rirDe(s));
 
 export interface PointSeance {
   seanceId: string;
@@ -51,7 +53,7 @@ export function parSeance(series: SerieRealisee[], seances: Map<string, SeanceRe
       chargeMax,
       repsAChargeMax,
       volume: liste.reduce((t, s) => t + s.charge * s.reps, 0),
-      e1rmMax: Math.max(...liste.map((s) => e1rm(s.charge, s.reps))),
+      e1rmMax: Math.max(...liste.map(e1rmSerie)),
       repsMax: Math.max(...liste.map((s) => s.reps)),
       repsTotal: liste.reduce((t, s) => t + s.reps, 0),
       series: liste,
@@ -105,7 +107,7 @@ export function records(points: PointSeance[]): Records {
     if (!r.reps || p.repsMax > r.reps.valeur) r.reps = { valeur: p.repsMax, date: p.date };
     if (!r.repsSeance || p.repsTotal > r.repsSeance.valeur) r.repsSeance = { valeur: p.repsTotal, date: p.date };
     for (const s of p.series) {
-      const v = e1rm(s.charge, s.reps);
+      const v = e1rmSerie(s);
       if (!r.e1rm || v > r.e1rm.valeur) r.e1rm = { valeur: v, charge: s.charge, reps: s.reps, date: p.date };
     }
   }
@@ -128,9 +130,9 @@ export function recordsBattus(seanceSeries: SerieRealisee[], anterieures: SerieR
   for (const [exerciceId, liste] of parExercice) {
     const avant = anterieures.filter((s) => s.exerciceId === exerciceId);
     if (avant.length === 0) continue;
-    const ancien = Math.max(...avant.map((s) => e1rm(s.charge, s.reps)));
-    const meilleure = liste.reduce((a, b) => (e1rm(b.charge, b.reps) > e1rm(a.charge, a.reps) ? b : a));
-    const valeur = e1rm(meilleure.charge, meilleure.reps);
+    const ancien = Math.max(...avant.map(e1rmSerie));
+    const meilleure = liste.reduce((a, b) => (e1rmSerie(b) > e1rmSerie(a) ? b : a));
+    const valeur = e1rmSerie(meilleure);
     if (valeur > ancien + 0.01) resultats.push({ exerciceId, e1rm: valeur, charge: meilleure.charge, reps: meilleure.reps, ancien });
   }
   return resultats;

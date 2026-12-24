@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { bip } from './alerte';
 import { Dock, type Onglet } from './components/Dock';
 import { lireReglages } from './db';
-import { NavContexte, type Navigation, type Vue } from './nav';
+import { NavContexte, remonter, type Navigation, type Vue } from './nav';
 import { marquerSignale, reposActuel } from './repos';
 import { Apercu } from './screens/Apercu';
 import { Aujourdhui } from './screens/Aujourdhui';
@@ -36,6 +36,24 @@ function useSignalRepos() {
   }, []);
 }
 
+/** iOS décale parfois la page entière (clavier, retour dans l'app) : elle doit toujours rester calée en haut. */
+function useCalerPage() {
+  useEffect(() => {
+    const caler = () => {
+      if (window.scrollY !== 0 || (window.visualViewport?.offsetTop ?? 0) !== 0) window.scrollTo(0, 0);
+    };
+    const apres = () => setTimeout(caler, 100);
+    document.addEventListener('visibilitychange', apres);
+    document.addEventListener('focusout', apres);
+    window.addEventListener('pageshow', apres);
+    return () => {
+      document.removeEventListener('visibilitychange', apres);
+      document.removeEventListener('focusout', apres);
+      window.removeEventListener('pageshow', apres);
+    };
+  }, []);
+}
+
 function rendre(v: Vue) {
   switch (v.type) {
     case 'seance':
@@ -57,6 +75,7 @@ export function App() {
   const [onglet, setOnglet] = useState<Onglet>('aujourdhui');
   const [pile, setPile] = useState<Vue[]>([]);
   useSignalRepos();
+  useCalerPage();
 
   const nav = useMemo<Navigation>(
     () => ({
@@ -76,7 +95,7 @@ export function App() {
   );
 
   const haut = pile.at(-1);
-  useEffect(() => window.scrollTo(0, 0), [haut, onglet]);
+  useEffect(() => void remonter(), [haut, onglet]);
 
   return (
     <NavContexte.Provider value={nav}>

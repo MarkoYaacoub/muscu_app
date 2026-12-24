@@ -112,6 +112,8 @@ export interface Reglages {
   id: 'reglages';
   reposSec: number;
   pasCharge: number;
+  /** Perf qui sert de base aux objectifs : le record toutes séances, ou la meilleure série de la dernière séance. */
+  baseObjectif: 'record' | 'derniere';
   schemaVersion: number;
   chronoAuto: boolean;
   bip: boolean;

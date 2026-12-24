@@ -10,7 +10,9 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+/* La page elle-même ne défile jamais : seul <main> défile, dans un cadre fixe. Sur iPhone, geler puis relâcher le
+   défilement de la page (feuilles, retour dans l'app) laissait les boutons du bas coincés au milieu de l'écran. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
 /* Pas de sélection de texte ni de menu « copier » à l'appui long : l'app se manipule comme une app native.
    Les champs de saisie (recherche, consignes) restent sélectionnables. */
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -19,8 +21,8 @@ img, svg { -webkit-user-drag: none; }
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 
-.app { min-height: 100dvh; max-width: 480px; margin: 0 auto; position: relative; }
-main { padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 120px); }
+.app { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; }
+main { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 120px); }
 
 .kicker { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
 .kicker.light { color: var(--mutedl); }
@@ -65,7 +67,7 @@ main { padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-in
 
 pre.rapport { margin: 12px 0 0; padding: 14px; border-radius: 18px; background: rgba(20, 19, 15, .06); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, monospace; }
 
-.dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 12px); width: min(448px, calc(100% - 32px)); height: 64px; border-radius: 32px; background: var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; z-index: 10; }
+.dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 12px); width: min(448px, calc(100% - 32px)); height: 64px; border-radius: 32px; background: var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; z-index: 10; }
 .dock button { width: 48px; height: 48px; margin: 0 auto; border: 0; border-radius: 24px; background: transparent; color: #e9e5da; display: flex; align-items: center; justify-content: center; padding: 0; }
 .dock button[aria-current='page'] { background: var(--lime); color: var(--ink); }
 .dock svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -79,10 +81,9 @@ pre.rapport { margin: 12px 0 0; padding: 14px; border-radius: 18px; background: 
 /* ---- Séance ---- */
 .retour { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; margin: -8px 0 4px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
 .titre.petit { font-size: 32px; letter-spacing: -1.1px; }
-/* Barre du bas « collante » (et non fixe) : elle reste en bas de l'écran sans se décaler sur iPhone au retour dans l'app */
-.avec-barre { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
-.avec-barre > * { flex-shrink: 0; }
-.barre-bas { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 12px); margin-top: auto; padding-top: 16px; z-index: 10; }
+/* Barre du bas : posée sur le cadre fixe, à côté de <main> et jamais dedans. Elle ne dépend donc d'aucun défilement. */
+main.avec-barre { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+.barre-bas { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 10; }
 .barre-bas .btn { margin-top: 0; min-height: 60px; border-radius: 30px; box-shadow: 0 8px 24px rgba(20, 19, 15, .25); }
 
 .semaine { margin-top: 8px; display: flex; flex-direction: column; }
@@ -382,6 +383,7 @@ button.carte { display: block; width: 100%; border: 0; text-align: left; font: i
 .courbes-legende .nom { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .courbes-legende .pastille-courbe { flex-shrink: 0; width: 22px; height: 10px; }
 .courbes-legende strong { font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.courbes-legende small { font-size: 11px; font-weight: 700; color: var(--muted); }
 .courbes-legende strong.prov { opacity: .6; }
 .courbes-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 

@@ -26,3 +26,6 @@ export const NavContexte = createContext<Navigation>({
 });
 
 export const useNav = () => useContext(NavContexte);
+
+/** Remet l'écran en haut (c'est <main> qui défile, pas la page). */
+export const remonter = () => document.querySelector('main')?.scrollTo(0, 0);

@@ -125,6 +125,7 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
   }
 
   return (
+    <>
     <main class="avec-barre">
       <div class="haut">
         <button type="button" class="retour" onClick={nav.accueil}>← Accueil</button>
@@ -156,9 +157,10 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
           );
         })}
       </div>
+    </main>
       <div class="barre-bas">
         <button type="button" class="btn lime" onClick={() => setFin(true)}>Terminer la séance</button>
       </div>
-    </main>
+    </>
   );
 }

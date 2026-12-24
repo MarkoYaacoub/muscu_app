@@ -7,7 +7,7 @@ import { changerSemaineActuelle, nouveauCycle } from '../edition';
 import { genererExcel } from '../exportExcel';
 import { appliquerImport, genererModele, lireFichierExcel, preparerImport } from '../importer';
 import type { ProgrammeImporte, Rapprochement } from '../importProgramme';
-import { useNav } from '../nav';
+import { useNav, remonter } from '../nav';
 import { infoSemaine, resumeBlocs, semaineCourante } from '../planning';
 import { chargerProgramme, type ProgrammeCharge } from '../repo';
 import { partagerFichier } from '../sauvegarde';
@@ -74,7 +74,7 @@ export function Programme() {
       setAImporter(null);
       await charger();
       setMessageImport(`« ${nouveau.nom} » est ton programme. Règle ci-dessous la semaine où tu en es si besoin.`);
-      window.scrollTo(0, 0);
+      remonter();
     } catch (err) {
       setMessage(`Import impossible, rien n’a changé : ${String(err)}`);
     } finally {
