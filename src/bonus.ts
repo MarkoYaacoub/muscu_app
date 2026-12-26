@@ -1,5 +1,5 @@
 // Séances bonus : à faire en plus de la semaine prévue, sans décaler le programme.
-// Six séances ciblées, ajoutées au programme en cours et modifiables comme les autres. Elles reprennent surtout les
+// Des séances ciblées, ajoutées au programme en cours et modifiables comme les autres. Elles reprennent surtout les
 // exercices du programme (même identifiant), pour que l'historique et les objectifs continuent d'une séance à l'autre.
 import { versExercice, type EntreeCatalogue } from './catalogue';
 import extras from './data/bonus-exos.json';
@@ -39,6 +39,11 @@ export const SEANCES_BONUS: { cle: string; nom: string; resume: string; lignes: 
   {
     cle: 'epaules', nom: 'Focus épaules', resume: 'Les trois faisceaux et les trapèzes',
     lignes: [['Développé épaules haltères', '4×6-10'], ['Élévations latérales poulie, 1 bras', '4×10-15', 'A'], ['Oiseau inversé', '4×12-15', 'A'], ['Élévations latérales assis', '3×12-20', 'B'], ['Face pull', '3×15-20', 'B'], ['Haussements d’épaules', '3×10-15']],
+  },
+  // Toute nouvelle séance s'ajoute à la fin : l'ordre d'affichage vient de la position dans cette liste.
+  {
+    cle: 'dos-epaules', nom: 'Dos épaules', resume: 'Largeur et épaisseur du dos, trois faisceaux d’épaules',
+    lignes: [['Tirage vertical poulie haute', '3×8-12'], ['Développé épaules haltères', '3×6-10'], ['Rowing barre T', '3×8-12'], ['Élévations latérales poulie, 1 bras', '4×10-15', 'A'], ['Oiseau inversé', '3×12-15', 'A'], ['Pull-over poulie haute', '3×10-15']],
   },
 ];
 

@@ -36,7 +36,7 @@ Dans l'app, une ligne cardio se saisit en minutes + effort /10, avec l'appareil 
   ou la dernière selon les réglages). Toutes les séries visent un cran au-dessus, au RIR de la semaine, dans la fourchette de reps ;
   décharge à -10 % au moins, série lourde + séries à -10 % au bloc 3.
 - `src/exportExcel.ts`, `src/sauvegarde.ts` : export .xlsx et sauvegarde JSON.
-- `src/bonus.ts` : séances bonus (push, pull, bras, pecs, dos, épaules), ajoutées à chaque programme et modifiables. Une séance `bonus`
+- `src/bonus.ts` : séances bonus (push, pull, bras, pecs, dos, épaules, dos épaules), ajoutées à chaque programme et modifiables. Une séance `bonus`
   ne change pas l'avancement de la semaine, mais ses séries comptent dans l'historique, les objectifs et les records.
 - `src/seed.ts` : le programme Upper/Lower 12 semaines pré-chargé.
 - `scripts/build_catalogue.py` : génère `public/data/catalogue.json` et `src/data/programme-media.json`.

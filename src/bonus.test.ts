@@ -18,10 +18,10 @@ async function neuve() {
 }
 
 describe('séances bonus', () => {
-  it('les six séances ciblées, à part des séances de la semaine', async () => {
+  it('les séances ciblées, à part des séances de la semaine', async () => {
     const c = (await chargerProgramme(await neuve()))!;
     expect(c.seances.map((s) => s.modele.nom)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
-    expect(c.bonus.map((s) => s.modele.nom)).toEqual(['Push', 'Pull', 'Focus bras', 'Focus pecs', 'Focus dos', 'Focus épaules']);
+    expect(c.bonus.map((s) => s.modele.nom)).toEqual(['Push', 'Pull', 'Focus bras', 'Focus pecs', 'Focus dos', 'Focus épaules', 'Dos épaules']);
     for (const s of c.bonus) {
       expect(s.lignes.length).toBe(SEANCES_BONUS.find((b) => b.cle === s.modele.bonus)!.lignes.length);
       const min = dureeEstimee(s.lignes, infoSemaine(1));
@@ -43,8 +43,21 @@ describe('séances bonus', () => {
     await supprimerLigne(avant.lignes[0]!.id, base);
     await Promise.all([ensureBonus(base), ensureBonus(base)]);
     const c = (await chargerProgramme(base))!;
-    expect(c.bonus).toHaveLength(6);
+    expect(c.bonus).toHaveLength(SEANCES_BONUS.length);
     expect(c.bonus[0]!.lignes).toHaveLength(avant.lignes.length - 1);
+  });
+
+  it('une séance ajoutée plus tard arrive à la fin, sans toucher aux autres', async () => {
+    const base = await neuve();
+    // L'app telle qu'elle était en 1.10.0 : sans « Dos épaules », et une séance déjà modifiée.
+    const nouvelle = (await chargerProgramme(base))!.bonus.at(-1)!;
+    await base.seancesModeles.delete(nouvelle.modele.id);
+    await base.lignesModeles.bulkDelete(nouvelle.lignes.map((l) => l.id));
+    await supprimerLigne((await chargerProgramme(base))!.bonus[0]!.lignes[0]!.id, base);
+    await ensureBonus(base);
+    const c = (await chargerProgramme(base))!;
+    expect(c.bonus.at(-1)!.modele.nom).toBe('Dos épaules');
+    expect(c.bonus.map((s) => s.lignes.length)).toEqual([5, 6, 6, 4, 5, 6, 6]);
   });
 
   it('refaire Upper A en bonus ne touche pas à la semaine, et ses perfs comptent', async () => {
@@ -95,6 +108,6 @@ describe('séances bonus', () => {
     await ensureBonus(base);
     const c = (await chargerProgramme(base))!;
     expect(c.seances.map((s) => s.lignes.length)).toEqual([0, 0, 0, 0]);
-    expect(c.bonus.map((s) => s.lignes.length)).toEqual([6, 6, 6, 4, 5, 6]);
+    expect(c.bonus.map((s) => s.lignes.length)).toEqual([6, 6, 6, 4, 5, 6, 6]);
   });
 });
