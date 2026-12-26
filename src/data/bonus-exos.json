@@ -1,0 +1,38 @@
+[
+ {
+  "id": "h0289",
+  "nom": "Développé couché haltères",
+  "muscle": "Pecs",
+  "secondaires": [
+   "Triceps",
+   "Épaules"
+  ],
+  "materiel": "Haltères",
+  "etapes": [
+   "Allonge-toi à plat sur un banc, les pieds à plat au sol et le dos plaqué contre le banc.",
+   "Tiens un haltère dans chaque main, les paumes tournées vers l'avant et les bras étendus au-dessus de ta poitrine.",
+   "Abaisse lentement les haltères sur les côtés de ta poitrine, en gardant tes coudes à un angle de 90 degrés.",
+   "Marque une pause, puis repousse les haltères vers le haut jusqu'à la position de départ, en tendant complètement tes bras.",
+   "Répète le nombre de répétitions souhaité."
+  ],
+  "image": "Dumbbell_Bench_Press"
+ },
+ {
+  "id": "h0493",
+  "nom": "Pompes incliné",
+  "muscle": "Pecs",
+  "secondaires": [
+   "Triceps",
+   "Épaules"
+  ],
+  "materiel": "Poids du corps",
+  "etapes": [
+   "Place tes mains sur une surface surélevée, comme un banc ou une marche, légèrement plus écartées que la largeur des épaules.",
+   "Étends tes jambes derrière toi, en appui sur la pointe des pieds, en formant une ligne droite de ta tête à tes talons.",
+   "Abaisse ta poitrine vers la surface surélevée en fléchissant les coudes, en gardant ton corps aligné.",
+   "Marque une pause en bas, puis pousse-toi vers le haut jusqu'à la position de départ en tendant tes bras.",
+   "Répète le nombre de répétitions souhaité."
+  ],
+  "image": "Incline_Push-Up"
+ }
+]

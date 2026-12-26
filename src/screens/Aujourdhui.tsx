@@ -3,7 +3,8 @@ import { PastilleRepos } from '../components/Repos';
 import { enrichirExercices } from '../catalogue';
 import { useNav } from '../nav';
 import { infoSemaine, semaineCourante } from '../planning';
-import { chargerProgramme, demarrerSeance, seancesDeSemaine, type ProgrammeCharge } from '../repo';
+import { ensureBonus } from '../bonus';
+import { chargerProgramme, demarrerSeance, seancesDeSemaine, trouverSeance, type ProgrammeCharge } from '../repo';
 import { ensureSeed } from '../seed';
 import type { Reglages, SeanceRealisee } from '../types';
 import { db, ecrireReglages, lireReglages } from '../db';
@@ -11,7 +12,7 @@ import { db, ecrireReglages, lireReglages } from '../db';
 export type StatutSeance = 'a_faire' | 'en_cours' | 'faite' | 'sautee';
 
 export function statutDe(faites: SeanceRealisee[], modeleId: string): StatutSeance {
-  const s = faites.filter((x) => x.seanceModeleId === modeleId);
+  const s = faites.filter((x) => x.seanceModeleId === modeleId && !x.bonus);
   if (s.some((x) => x.statut === 'en_cours')) return 'en_cours';
   if (s.some((x) => x.statut === 'terminee')) return 'faite';
   if (s.some((x) => x.statut === 'sautee')) return 'sautee';
@@ -39,6 +40,7 @@ export function Aujourdhui() {
     void (async () => {
       try {
         await ensureSeed();
+        await ensureBonus();
         await enrichirExercices();
         const c = (await chargerProgramme()) ?? null;
         setCharge(c);
@@ -59,6 +61,10 @@ export function Aujourdhui() {
 
   const info = infoSemaine(semaine, charge.programme);
   const enCours = charge.seances.find((s) => statutDe(faites, s.modele.id) === 'en_cours');
+  // Séances bonus de la semaine, de la plus ancienne à la plus récente. Une bonus commencée passe devant tant qu'elle n'est pas finie.
+  const bonusSemaine = faites.filter((s) => s.bonus && s.statut !== 'sautee').sort((a, b) => a.debutMs - b.debutMs);
+  const bonusEnCours = bonusSemaine.filter((s) => s.statut === 'en_cours').at(-1);
+  const nomBonus = (s: SeanceRealisee) => trouverSeance(charge, s.seanceModeleId)?.modele.nom ?? 'Séance';
   const prochaine = enCours ?? charge.seances.find((s) => statutDe(faites, s.modele.id) === 'a_faire');
   const jours = joursDepuis(reglages?.derniereSauvegarde);
   const rappel = reglages?.rappelSauvegarde && nbTerminees > 0 && (jours === undefined || jours >= 7);
@@ -75,7 +81,7 @@ export function Aujourdhui() {
         <PastilleRepos />
       </div>
       <div class="pad">
-        <h1 class="titre">{prochaine ? prochaine.modele.nom : 'Semaine finie'}</h1>
+        <h1 class="titre">{bonusEnCours ? nomBonus(bonusEnCours) : prochaine ? prochaine.modele.nom : 'Semaine finie'}</h1>
       </div>
 
       <div class="carte sombre">
@@ -83,7 +89,13 @@ export function Aujourdhui() {
           <div class="kicker light">Semaine {info.semaine} · {info.nomBloc}</div>
           <span class={`badge ${info.decharge ? 'ko' : 'neutre'}`}>{info.decharge ? 'Décharge' : `Bloc ${info.bloc + 1}`}</span>
         </div>
-        {prochaine ? (
+        {bonusEnCours ? (
+          <>
+            <h2>Séance bonus en cours</h2>
+            <p>Elle s’ajoute à ta semaine{prochaine ? `. Ensuite : ${prochaine.modele.nom}` : ''}.</p>
+            <button type="button" class="btn lime" onClick={() => nav.ouvrir({ type: 'seance', id: bonusEnCours.id })}>Reprendre la séance</button>
+          </>
+        ) : prochaine ? (
           <>
             <h2>{prochaine.lignes.length} exercices</h2>
             <p>Vise RIR {info.rirComposes} sur les gros exercices, RIR {info.rirIso} sur l’isolation. {info.objectif}.</p>
@@ -94,9 +106,10 @@ export function Aujourdhui() {
         ) : (
           <>
             <h2>Semaine bouclée</h2>
-            <p>Repos jusqu’à la semaine prochaine.</p>
+            <p>Repos jusqu’à la semaine prochaine, ou une séance bonus si tu en veux plus.</p>
           </>
         )}
+        {!bonusEnCours && <button type="button" class="btn fantome" onClick={() => nav.ouvrir({ type: 'bonus' })}>Faire une séance bonus</button>}
       </div>
 
       {nbSeances === 0 && reglages && !reglages.bienvenueVue && !charge.programme.importe && (
@@ -131,6 +144,15 @@ export function Aujourdhui() {
               </button>
             );
           })}
+          {bonusSemaine.map((s) => (
+            <button key={s.id} type="button" class="ligne-seance" onClick={() => nav.ouvrir(s.statut === 'terminee' ? { type: 'historique', seanceId: s.id } : { type: 'seance', id: s.id })}>
+              <span>
+                <strong>{nomBonus(s)}</strong>
+                <small>Bonus · {new Date(`${s.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })}</small>
+              </span>
+              <span class={`badge ${s.statut === 'terminee' ? 'ok' : 'neutre'}`}>{s.statut === 'terminee' ? 'Faite' : 'En cours'}</span>
+            </button>
+          ))}
         </div>
       </div>
     </section>

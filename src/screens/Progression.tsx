@@ -105,7 +105,7 @@ export function Progression() {
           {seances.map((s) => (
             <button key={s.id} type="button" class="ex" onClick={() => nav.ouvrir({ type: 'historique', seanceId: s.id })}>
               <span class="ex-texte">
-                <strong>{s.nom} · S{s.semaine}</strong>
+                <strong>{s.nom} · S{s.semaine}{s.bonus ? ' · bonus' : ''}</strong>
                 <small>
                   {new Date(`${s.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · {formater(s.dureeSec ?? 0)} · {s.nbSeries} séries · {Math.round(s.volume).toLocaleString('fr-FR')} kg
                 </small>

@@ -31,7 +31,8 @@ export function resumeSeries(series: SerieRealisee[]): string {
 export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
   const { charge, exercices } = d;
   const nbSemaines = charge.programme.nbSemaines;
-  const modeles = new Map(charge.seances.map((s) => [s.modele.id, s.modele.nom]));
+  const modeles = new Map([...charge.seances, ...charge.bonus].map((s) => [s.modele.id, s.modele.nom]));
+  const nomSeance = (s: SeanceRealisee) => `${modeles.get(s.seanceModeleId) ?? ''}${s.bonus ? ' (bonus)' : ''}`;
   const seances = new Map(d.seances.map((s) => [s.id, s]));
   const nomEx = (id?: string) => (id ? (exercices.get(id)?.nom ?? id) : '');
   const series = d.series.filter((s) => seances.has(s.seanceRealiseeId)).sort((a, b) => a.horodatage - b.horodatage);
@@ -46,7 +47,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
       return [
         date(seance.date),
         nombre(seance.semaine, '0'),
-        modeles.get(seance.seanceModeleId) ?? '',
+        nomSeance(seance),
         nomEx(s.exerciceId),
         s.exercicePrevuId ? nomEx(s.exercicePrevuId) : '',
         exercices.get(s.exerciceId)?.muscleCible ?? '',
@@ -96,12 +97,15 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
   // 3. Vue par semaine, comme le tableur du programme : « charge × reps/reps/reps ».
   const entete = ['Exercice', ...Array.from({ length: nbSemaines }, (_, i) => `S${i + 1}`)];
   const parSemaine: Row[] = [];
-  for (const bloc of charge.seances) {
-    parSemaine.push([titre(bloc.modele.nom), ...entete.slice(1).map(() => null)]);
+  const enBonus = (s: SerieRealisee) => !!seances.get(s.seanceRealiseeId)?.bonus;
+  const blocs: { nom: string; modeleId?: string; lignes: ProgrammeCharge['seances'][number]['lignes'] }[] = charge.seances.map((s) => ({ nom: s.modele.nom, modeleId: s.modele.id, lignes: s.lignes }));
+  if (series.some(enBonus)) blocs.push({ nom: 'Séances bonus', lignes: [] });
+  for (const bloc of blocs) {
+    parSemaine.push([titre(bloc.nom), ...entete.slice(1).map(() => null)]);
     parSemaine.push(entete.map(titre));
     const ids = new Set<string>();
     for (const l of bloc.lignes) ids.add(l.exercice.id), ids.add(l.exerciceBase.id);
-    const faitsIci = series.filter((s) => seances.get(s.seanceRealiseeId)?.seanceModeleId === bloc.modele.id);
+    const faitsIci = series.filter((s) => (bloc.modeleId ? !enBonus(s) && seances.get(s.seanceRealiseeId)?.seanceModeleId === bloc.modeleId : enBonus(s)));
     for (const id of new Set([...ids, ...faitsIci.map((s) => s.exerciceId)])) {
       const desEx = faitsIci.filter((s) => s.exerciceId === id);
       if (desEx.length === 0 && !bloc.lignes.some((l) => l.exercice.id === id)) continue;
@@ -127,7 +131,7 @@ export function construireClasseur(d: DonneesExport): Sheet<Blob>[] {
         return [
           date(s.date),
           nombre(s.semaine, '0'),
-          modeles.get(s.seanceModeleId) ?? '',
+          nomSeance(s),
           s.statut === 'terminee' ? 'Terminée' : s.statut === 'sautee' ? 'Passée' : 'En cours',
           nombre(s.dureeSec ? s.dureeSec / 60 : null, '0'),
           nombre(ser.length, '0'),

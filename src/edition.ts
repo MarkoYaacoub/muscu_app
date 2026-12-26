@@ -87,7 +87,7 @@ export async function nouveauCycle(ancien: Programme, copie: boolean, aujourdhui
     for (const m of modeles) {
       const smId = `sm-${id}-${m.id.replace(/^sm-/, '')}`;
       await base.seancesModeles.add({ ...m, id: smId, programmeId: id });
-      if (!copie) continue;
+      if (!copie && !m.bonus) continue; // un programme vierge garde ses séances bonus
       const lignes = await base.lignesModeles.where('seanceModeleId').equals(m.id).toArray();
       for (const l of lignes) {
         // Un remplacement « tout le programme » devient l'exercice normal du nouveau cycle.

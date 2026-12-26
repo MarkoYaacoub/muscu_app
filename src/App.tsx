@@ -6,6 +6,7 @@ import { NavContexte, remonter, type Navigation, type Vue } from './nav';
 import { marquerSignale, reposActuel } from './repos';
 import { Apercu } from './screens/Apercu';
 import { Aujourdhui } from './screens/Aujourdhui';
+import { Bonus } from './screens/Bonus';
 import { Editeur } from './screens/Editeur';
 import { ExerciceDetail } from './screens/ExerciceDetail';
 import { Fiche } from './screens/Fiche';
@@ -68,6 +69,8 @@ function rendre(v: Vue) {
       return <SeanceDetail key={v.seanceId} seanceId={v.seanceId} />;
     case 'editeur':
       return <Editeur modeleId={v.modeleId} />;
+    case 'bonus':
+      return <Bonus />;
   }
 }
 

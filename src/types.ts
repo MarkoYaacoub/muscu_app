@@ -39,6 +39,8 @@ export interface SeanceModele {
   programmeId: string;
   jour: number; // 1 = lundi … 7 = dimanche
   nom: string;
+  /** Séance ciblée hors programme (« push », « bras »…) : jamais prévue dans la semaine, voir bonus.ts. */
+  bonus?: string;
 }
 
 export interface BlocCible {
@@ -82,6 +84,8 @@ export interface SeanceRealisee {
   dureeSec?: number;
   ordreSuivi: string[]; // ids des exercices, dans l'ordre réellement suivi
   statut: 'en_cours' | 'terminee' | 'sautee';
+  /** Faite en plus de la semaine prévue : ne change pas l'avancement du programme. */
+  bonus?: boolean;
 }
 
 export interface SerieRealisee {

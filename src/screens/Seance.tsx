@@ -4,7 +4,7 @@ import { db } from '../db';
 import { useNav } from '../nav';
 import { cible, infoSemaine, libelleCible } from '../planning';
 import { arreterRepos } from '../repos';
-import { lignesDeSeance, seriesDeLigne, seriesDeSeance, terminerSeance, tonnage, type LigneAvecExercice } from '../repo';
+import { lignesDeSeance, seriesDeLigne, seriesDeSeance, supprimerSeance, terminerSeance, tonnage, type LigneAvecExercice } from '../repo';
 import { recordsBattus, formatKg } from '../stats';
 import { formater } from '../timer';
 import type { Programme, SeanceRealisee, SerieRealisee } from '../types';
@@ -78,7 +78,7 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
           <h1 class="titre">Bien joué</h1>
         </div>
         <div class="carte sombre">
-          <div class="kicker light">{nom} · semaine {info.semaine}</div>
+          <div class="kicker light">{nom} · {seance.bonus ? 'bonus · ' : ''}semaine {info.semaine}</div>
           <div class="stats">
             <div><strong>{formater(duree)}</strong><span>durée</span></div>
             <div><strong>{series.length}</strong><span>séries</span></div>
@@ -120,6 +120,9 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
           Enregistrer la séance
         </button>
         <button type="button" class="btn fantome" onClick={() => setFin(false)}>Continuer la séance</button>
+        {series.length === 0 && (
+          <button type="button" class="btn fantome" onClick={async () => { await supprimerSeance(seance.id); arreterRepos(); nav.accueil(); }}>Annuler cette séance</button>
+        )}
       </main>
     );
   }
@@ -132,7 +135,7 @@ export function Seance({ seanceId, fin: finInitiale }: { seanceId: string; fin?:
         <PastilleRepos />
       </div>
       <div class="pad">
-        <div class="kicker">Semaine {info.semaine} · {info.nomBloc}{info.decharge ? ' · décharge' : ''}</div>
+        <div class="kicker">{seance.bonus ? `Séance bonus · semaine ${info.semaine}` : `Semaine ${info.semaine} · ${info.nomBloc}`}{info.decharge ? ' · décharge' : ''}</div>
         <h1 class="titre">{nom}</h1>
         <div class="kicker" style="margin-top:10px">{complets.length}/{lignes.length} exercices · {formater(duree)}</div>
       </div>

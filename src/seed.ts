@@ -29,7 +29,7 @@ export function parseRepos(texte: string): number {
   return Math.round((moyenne * 60) / 5) * 5;
 }
 
-interface Def {
+export interface Def {
   nom: string;
   muscle: string;
   blocs: [string, string, string];
@@ -99,6 +99,9 @@ const SEANCES: { id: string; nom: string; jour: number; defs: Def[] }[] = [
   { id: 'upper-b', nom: 'Upper B', jour: 4, defs: UPPER_B },
   { id: 'lower-b', nom: 'Lower B', jour: 5, defs: LOWER_B },
 ];
+
+/** La fiche d'un exercice du programme (muscle, repos, consignes), pour la réutiliser dans une séance bonus. */
+export const defParNom = (nom: string): Def | undefined => SEANCES.flatMap((s) => s.defs).find((d) => d.nom === nom);
 
 export function construireProgramme(aujourdhui: Date) {
   const programme: Programme = {

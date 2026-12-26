@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useNav } from '../nav';
 import { infoSemaine, libelleCible, semaineCourante } from '../planning';
-import { annulerSaut, chargerProgramme, demarrerSeance, sauterSeance, seancesDeSemaine, type ProgrammeCharge } from '../repo';
+import { annulerSaut, chargerProgramme, demarrerSeance, sauterSeance, seancesDeSemaine, trouverSeance, type ProgrammeCharge } from '../repo';
 import type { SeanceRealisee } from '../types';
 import { statutDe } from './Aujourdhui';
 
@@ -22,13 +22,16 @@ export function Apercu({ modeleId }: { modeleId: string }) {
     void charger();
   }, [modeleId]);
 
-  const bloc = charge?.seances.find((s) => s.modele.id === modeleId);
+  const bloc = trouverSeance(charge, modeleId);
   if (!charge || !bloc) return <main />;
   const info = infoSemaine(semaine, charge.programme);
   const statut = statutDe(faites, modeleId);
+  // Séance ciblée, ou séance du programme déjà faite cette semaine : elle compte en plus.
+  const bonus = !!bloc.modele.bonus || statut === 'faite';
+  const bonusEnCours = faites.some((s) => s.bonus && s.seanceModeleId === modeleId && s.statut === 'en_cours');
 
   async function lancer() {
-    const s = await demarrerSeance(charge!.programme.id, modeleId, semaine);
+    const s = await demarrerSeance(charge!.programme.id, modeleId, semaine, undefined, bonus);
     nav.remplacer({ type: 'seance', id: s.id });
   }
 
@@ -40,7 +43,7 @@ export function Apercu({ modeleId }: { modeleId: string }) {
         <button type="button" class="retour" onClick={() => nav.ouvrir({ type: 'editeur', modeleId })}>Modifier</button>
       </div>
       <div class="pad">
-        <div class="kicker">Aperçu · semaine {info.semaine} · {info.nomBloc}{info.decharge ? ' · décharge' : ''}</div>
+        <div class="kicker">{bloc.modele.bonus ? 'Séance bonus' : 'Aperçu'} · semaine {info.semaine} · {info.nomBloc}{info.decharge ? ' · décharge' : ''}</div>
         <h1 class="titre">{bloc.modele.nom}</h1>
       </div>
       <div class="liste-ex">
@@ -56,8 +59,9 @@ export function Apercu({ modeleId }: { modeleId: string }) {
           </button>
         ))}
       </div>
-      {statut === 'faite' && <p class="aide">Déjà faite cette semaine. Tu peux la refaire si tu veux.</p>}
-      {statut === 'a_faire' && (
+      {statut === 'faite' && <p class="aide">Déjà faite cette semaine. Si tu la refais, elle compte en bonus.</p>}
+      {bloc.modele.bonus && <p class="aide">Elle s’ajoute à ta semaine sans remplacer une séance prévue. Tes perfs comptent dans tes objectifs et tes records.</p>}
+      {statut === 'a_faire' && !bonus && (
         <button type="button" class="btn fantome" onClick={async () => { await sauterSeance(charge.programme.id, modeleId, semaine); nav.fermer(); }}>
           Passer cette séance cette semaine
         </button>
@@ -70,7 +74,7 @@ export function Apercu({ modeleId }: { modeleId: string }) {
     </main>
       <div class="barre-bas">
         <button type="button" class="btn lime" onClick={lancer}>
-          {statut === 'en_cours' ? 'Reprendre la séance' : statut === 'faite' ? 'Refaire la séance' : 'Commencer la séance'}
+          {statut === 'en_cours' ? 'Reprendre la séance' : bonusEnCours ? 'Reprendre la séance bonus' : statut === 'faite' ? 'Refaire en bonus' : bonus ? 'Commencer la séance bonus' : 'Commencer la séance'}
         </button>
       </div>
     </>

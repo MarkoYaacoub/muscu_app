@@ -35,7 +35,7 @@ export function SeanceDetail({ seanceId }: { seanceId: string }) {
       <button type="button" class="retour" onClick={nav.fermer}>← Retour</button>
       <div class="pad">
         <div class="kicker">
-          {new Date(`${seance.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · semaine {seance.semaine}
+          {new Date(`${seance.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · semaine {seance.semaine}{seance.bonus ? ' · bonus' : ''}
         </div>
         <h1 class="titre">{nom}</h1>
       </div>

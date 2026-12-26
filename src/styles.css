@@ -90,7 +90,7 @@ main.avec-barre { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
 .ligne-seance { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid rgba(20, 19, 15, .08); background: none; color: inherit; text-align: left; }
 .ligne-seance:last-child { border-bottom: 0; }
 .ligne-seance strong { display: block; font-size: 16px; font-weight: 900; text-transform: uppercase; letter-spacing: -.3px; }
-.ligne-seance small { color: var(--muted); font-size: 12px; }
+.ligne-seance small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
 
 .liste-ex { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .ex { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 16px 10px 20px; border: 0; border-radius: 24px; background: var(--card); color: inherit; text-align: left; }

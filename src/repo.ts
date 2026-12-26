@@ -14,8 +14,14 @@ export interface SeanceAvecLignes {
 }
 export interface ProgrammeCharge {
   programme: Programme;
+  /** Les séances prévues chaque semaine. */
   seances: SeanceAvecLignes[];
+  /** Les séances ciblées à faire en plus (voir bonus.ts). */
+  bonus: SeanceAvecLignes[];
 }
+
+/** Une séance du programme ou une séance bonus, d'après son modèle. */
+export const trouverSeance = (c: ProgrammeCharge | undefined, modeleId: string): SeanceAvecLignes | undefined => c && [...c.seances, ...c.bonus].find((s) => s.modele.id === modeleId);
 
 export function nouvelId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -44,13 +50,13 @@ export async function chargerProgramme(base: MuscuDB = db, programmeId?: string)
       });
     seances.push({ modele, lignes });
   }
-  return { programme, seances };
+  return { programme, seances: seances.filter((s) => !s.modele.bonus), bonus: seances.filter((s) => s.modele.bonus) };
 }
 
 /** Lignes d'une séance réalisée : remplacements « tout le programme » puis « séance seule ». */
 export async function lignesDeSeance(seance: SeanceRealisee, base: MuscuDB = db): Promise<{ charge: ProgrammeCharge; modele: SeanceModele; lignes: LigneAvecExercice[] } | undefined> {
   const charge = await chargerProgramme(base, seance.programmeId);
-  const bloc = charge?.seances.find((s) => s.modele.id === seance.seanceModeleId);
+  const bloc = trouverSeance(charge, seance.seanceModeleId);
   if (!charge || !bloc) return undefined;
   const locaux = (await base.remplacements.toArray()).filter((r) => r.portee === 'seance' && r.seanceRealiseeId === seance.id);
   const exercices = new Map((await base.exercices.toArray()).map((e) => [e.id, e]));
@@ -71,10 +77,10 @@ export function seancesDeSemaine(programmeId: string, semaine: number, base: Mus
   return base.seancesRealisees.where('[programmeId+semaine]').equals([programmeId, semaine]).toArray();
 }
 
-/** Ouvre la séance en cours du même modèle et de la même semaine, ou en crée une. */
-export async function demarrerSeance(programmeId: string, seanceModeleId: string, semaine: number, base: MuscuDB = db): Promise<SeanceRealisee> {
+/** Ouvre la séance en cours du même modèle et de la même semaine, ou en crée une. En bonus, elle ne compte pas dans la semaine prévue. */
+export async function demarrerSeance(programmeId: string, seanceModeleId: string, semaine: number, base: MuscuDB = db, bonus = false): Promise<SeanceRealisee> {
   const existantes = await seancesDeSemaine(programmeId, semaine, base);
-  const enCours = existantes.find((s) => s.seanceModeleId === seanceModeleId && s.statut === 'en_cours');
+  const enCours = existantes.find((s) => s.seanceModeleId === seanceModeleId && s.statut === 'en_cours' && !!s.bonus === bonus);
   if (enCours) return enCours;
   const maintenant = Date.now();
   const seance: SeanceRealisee = {
@@ -86,6 +92,7 @@ export async function demarrerSeance(programmeId: string, seanceModeleId: string
     debutMs: maintenant,
     ordreSuivi: [],
     statut: 'en_cours',
+    ...(bonus ? { bonus } : {}),
   };
   await base.seancesRealisees.add(seance);
   return seance;

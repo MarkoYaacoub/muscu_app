@@ -7,7 +7,7 @@ import { db, lireReglages } from '../db';
 import { ajouterLigne, changerExercice, deplacerLigne, libelleRepos, majLigne, supprimerLigne } from '../edition';
 import { useNav } from '../nav';
 import { texteBloc } from '../planning';
-import { chargerProgramme, type LigneAvecExercice } from '../repo';
+import { chargerProgramme, trouverSeance, type LigneAvecExercice } from '../repo';
 import type { LigneModele, SeanceModele } from '../types';
 
 /** Modifier une séance du programme (US03) : ajouter, retirer, réordonner, séries, reps, repos. */
@@ -24,7 +24,7 @@ export function Editeur({ modeleId }: { modeleId: string }) {
     if (!m) return;
     const c = await chargerProgramme(db, m.programmeId);
     setModele(m);
-    setLignes(c?.seances.find((s) => s.modele.id === modeleId)?.lignes ?? []);
+    setLignes(trouverSeance(c, modeleId)?.lignes ?? []);
   }
   useEffect(() => {
     void charger();

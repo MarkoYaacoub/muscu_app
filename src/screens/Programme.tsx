@@ -36,7 +36,7 @@ export function Programme() {
   if (!charge) return <section />;
   const p = charge.programme;
   const semaine = semaineCourante(p.dateDebut, new Date(), p.nbSemaines);
-  const faitesSemaine = (n: number) => realisees.filter((s) => s.semaine === n && s.statut === 'terminee').length;
+  const faitesSemaine = (n: number) => realisees.filter((s) => s.semaine === n && s.statut === 'terminee' && !s.bonus).length;
   const total = realisees.filter((s) => s.statut === 'terminee').length;
 
   async function exporter() {

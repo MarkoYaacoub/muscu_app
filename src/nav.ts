@@ -7,7 +7,8 @@ export type Vue =
   | { type: 'apercu'; modeleId: string }
   | { type: 'exercice'; exerciceId: string }
   | { type: 'historique'; seanceId: string }
-  | { type: 'editeur'; modeleId: string };
+  | { type: 'editeur'; modeleId: string }
+  | { type: 'bonus' };
 
 export interface Navigation {
   ouvrir: (v: Vue) => void;
